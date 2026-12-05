@@ -1,0 +1,31 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: python -m pip install lupa
+      - name: Agent tests
+        run: python agent/test_agent.py
+      - name: Bridge / mod tests
+        run: |
+          python tools/test_bridge.py
+          python tools/test_autorun.py
+          python tools/test_acq_pipeline.py
+          python tools/test_paired_sampler.py
+          python tools/test_scenarios.py
+          python tools/test_state_build.py
+      - name: Metrics tests
+        run: |
+          python learning/metrics/test_acquisition.py
+          python learning/metrics/test_stuck.py

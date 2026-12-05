@@ -1,0 +1,4 @@
+name=ZOMBIE Spike - NV3 Chat
+id=ZombieSpikeNV3
+author=Project ZOMBIE
+description=Phase 0 verification spike for NV3. Tests chat send and receive from mod code with no chat UI focus, plus server length and rate limits. Manual trigger only, no admin powers, no cheats.

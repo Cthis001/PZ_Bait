@@ -1,0 +1,12 @@
+{
+  "_doc": "The 9 utility weights (PLAN 4.6, SCOPE_TRIM_v3: one per goal). The CMA-ES tuner searches these; 1.0 = the hand-set baseline. A goal whose op is not built (forage) scores 0 whatever its weight.",
+  "loot_building": 1.0,
+  "find_water": 1.0,
+  "find_food": 1.0,
+  "forage": 1.0,
+  "farm": 1.0,
+  "craft_item": 1.0,
+  "flee_area": 1.0,
+  "fight_zombies": 1.0,
+  "heal_self": 1.0
+}

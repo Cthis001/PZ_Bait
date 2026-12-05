@@ -1,0 +1,8 @@
+# Line endings are deliberate and mixed (some files CRLF, some LF; see
+# CONTRIBUTING.md). Store every file byte-for-byte: git never converts.
+* -text
+
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.jar binary

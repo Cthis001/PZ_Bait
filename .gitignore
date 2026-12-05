@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Episode output (large: recordings, ledgers, per-run logs)
+learning/runs/
+*.mp4
+*.log
+
+# Game files / extracted classes (never commit the jar or its classes)
+*.jar
+jx/
+
+# Local settings and secrets
+.claude/settings.local.json
+.env
+*.local.*
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

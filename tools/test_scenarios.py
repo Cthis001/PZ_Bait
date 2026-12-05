@@ -1,0 +1,260 @@
+"""Offline tests for tools/scenarios.py (the regression-scenario harness).  python tools/test_scenarios.py"""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scenarios as SC  # noqa: E402
+
+FAILS = []
+
+
+def check(name, ok, info=""):
+    print(f"  [{'ok  ' if ok else 'FAIL'}] {name}" + ("" if ok else f"  -- {info}"))
+    if not ok:
+        FAILS.append(name)
+
+
+class FakeServer:
+    def __init__(self):
+        self.lines, self.stops, self.starts = [], 0, 0
+
+    def command(self, line):
+        self.lines.append(line)
+
+    def stop(self):
+        self.stops += 1
+
+    def start(self):
+        self.starts += 1
+
+
+def write(d, name, rows):
+    with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+
+
+def state(hour=12.0, dead=False):
+    return {"self": {"dead": dead}, "world": {"hour": hour}}
+
+
+T = 1_000_000.0
+
+# ---------------------------------------------------------------- driver
+d = tempfile.mkdtemp()
+srv = FakeServer()
+dr = SC.ScenarioDriver("horde15", d, "Clay", log=lambda m: None)
+dr.tick(T, state(), srv)
+check("horde15: nothing before its step times", srv.lines == [], str(srv.lines))
+dr.tick(T + 21, state(), srv)
+check("...20 s in: teleport to open ground (teleportto syntax from the jar's annotations)",
+      srv.lines == ['teleportto "Clay" 10637,10267,0'], str(srv.lines))
+dr.tick(T + 36, state(), srv)
+check("...35 s in: createhorde 15", srv.lines[-1] == "createhorde 15 Clay", str(srv.lines))
+dr.tick(T + 38, state(), srv)
+check("...then Tom is stepped 20 tiles off, so the horde has to come for him (live: spawned ON him, dead in 20 s)",
+      srv.lines[-1] == 'teleportto "Clay" 10657,10267,0', str(srv.lines))
+dr.tick(T + 40, state(), srv)
+check("...each step runs once", len(srv.lines) == 3, str(srv.lines))
+marks = SC._marks(d)
+check("...steps are logged with times (scenario.jsonl)", [m["step"] for m in marks] == ["teleport", "spawn", "horde"], str(marks))
+
+d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("horde15", d, "Clay", log=lambda m: None)
+dr.tick(T, state(), srv)
+dr.tick(T + 21, state(dead=True), srv)
+check("setup never lands on a dead Tom (waits for the respawn)", srv.lines == [], str(srv.lines))
+
+d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("night_open", d, "Clay", log=lambda m: None)
+dr.tick(T, state(hour=14.0), srv)
+check("night_open: at 14:00 -> waits", srv.lines == [])
+dr.tick(T + 600, state(hour=21.5), srv)
+check("...at 21:30 -> teleports to open ground", len(srv.lines) == 1 and srv.lines[0].startswith("teleportto"), str(srv.lines))
+dr.tick(T + 603, state(hour=21.6), srv)
+check("...'night' mark waits its 5 s delay", "night" not in dr.done)
+dr.tick(T + 606, state(hour=21.6), srv)
+check("...then marks the night window", "night" in dr.done)
+dr.tick(T + 700, state(hour=23.0), srv)
+check("...no window end before 06:00", "window_end" not in dr.done)
+dr.tick(T + 2000, state(hour=6.5), srv)
+check("...window ends in the morning", "window_end" in dr.done)
+
+d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("server_restart", d, "Clay", log=lambda m: None)
+dr.tick(T, state(), srv)
+dr.tick(T + 301, state(), srv)
+check("server_restart: 300 s in -> stop then start the server, server_up marked",
+      srv.stops == 1 and srv.starts == 1 and "server_up" in dr.done)
+
+d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("overloaded_flee", d, "Clay", log=lambda m: None)
+dr.tick(T, state(), srv); dr.tick(T + 21, state(), srv); dr.tick(T + 23, state(), srv)
+check("overloaded_flee: additem two logs (18 kg), then a horde of 3",
+      srv.lines == ['additem "Clay" "Base.Log" 2', "createhorde 3 Clay"], str(srv.lines))
+
+d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("horde15_town", d, "Clay", log=lambda m: None)
+def tst(ind, hp=100, zd=40):
+    return {"self": {"dead": False, "x": 8000.4, "y": 11400.6, "z": 0, "health": hp},
+            "world": {"hour": 12, "indoors": ind}, "vision": {"nearest_zombie": {"dist": zd}}}
+dr.tick(T, tst(True), srv); dr.tick(T + 61, tst(True), srv)
+check("horde15_town: Tom indoors -> waits (the shelter needs him outside)", srv.lines == [], str(srv.lines))
+dr.tick(T + 61.5, tst(False, hp=80), srv); dr.tick(T + 61.6, tst(False, zd=4), srv)
+check("...outdoors but mid-fight (health 80, or a zombie 4 tiles off) -> still waits", srv.lines == [], str(srv.lines))
+dr.tick(T + 62, tst(False), srv); dr.tick(T + 65, tst(False), srv); dr.tick(T + 66, tst(False), srv)
+check("...outdoors: off 25 tiles east, horde of 15 there, back on his spot",
+      srv.lines == ['teleportto "Clay" 8025,11400,0', "createhorde 15 Clay", 'teleportto "Clay" 8000,11400,0'], str(srv.lines))
+
+# ---------------------------------------------------------------- judges
+def summaries(t0, hps, dead_at=None):
+    return [{"t": t0 + i * 10, "kind": "summary", "hp": h, "dead": dead_at is not None and i >= dead_at}
+            for i, h in enumerate(hps)]
+
+
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "horde"}, {"t": T + 600, "step": "window_end"}])
+write(d, "agent.jsonl", summaries(T + 1, [100, 80, 70, 64]))
+ok, why = SC.SCENARIOS["horde15"]["judge"](d)
+check("#1 judge: alive, final health 64 -> PASS", ok, why)
+write(d, "agent.jsonl", summaries(T + 1, [100, 60, 40, 45]))
+check("...final health 45 -> FAIL (need > 50)", not SC.SCENARIOS["horde15"]["judge"](d)[0])
+write(d, "agent.jsonl", summaries(T + 1, [100, 30, 0, 100], dead_at=2))
+check("...died and respawned at 100 -> FAIL (a death in the window)", not SC.SCENARIOS["horde15"]["judge"](d)[0])
+write(d, "scenario.jsonl", [])
+check("...setup never ran -> FAIL, said so", "never ran" in SC.SCENARIOS["horde15"]["judge"](d)[1])
+
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "restart"}, {"t": T + 90, "step": "server_up"}])
+write(d, "agent.jsonl", summaries(T + 130, [100, 100]) + [{"t": T + 160, "kind": "ack", "status": "completed"}])
+ok, why = SC.judge_restart(d)
+check("#8 judge: live again, a command completed 30 s later -> PASS", ok, why)
+write(d, "agent.jsonl", summaries(T + 130, [100, 100]) + [{"t": T + 260, "kind": "ack", "status": "completed"}])
+check("...first completion 130 s after rejoining -> FAIL", not SC.judge_restart(d)[0])
+write(d, "agent.jsonl", [])
+check("...never rejoined -> FAIL, said so", "never rejoined" in SC.judge_restart(d)[1])
+
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "load"}, {"t": T + 10, "step": "horde"}])
+write(d, "agent.jsonl", summaries(T + 1, [100, 90, 80]) + [{"t": T + 5, "kind": "relieved", "kg": 18}])
+check("#9 judge: dropped junk (even BEFORE the horde step, as live), alive -> PASS", SC.judge_overloaded(d)[0], SC.judge_overloaded(d)[1])
+write(d, "agent.jsonl", summaries(T + 1, [100, 50, 0], dead_at=2))
+check("...never dropped, died -> FAIL", not SC.judge_overloaded(d)[0])
+
+# re-judging writes scenario_result.json
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "load"}])
+write(d, "agent.jsonl", summaries(T + 1, [100, 90]) + [{"t": T + 5, "kind": "relieved"}])
+r = SC.ScenarioDriver("overloaded_flee", d, "-").judge()
+check("judge() returns and saves the verdict (scenario_result.json)",
+      r["passed"] and json.load(open(os.path.join(d, "scenario_result.json")))["id"] == 9, str(r))
+
+# run_session --start-at: once per life, teleport to the start point
+import run_session as RS  # noqa: E402
+S = (7976, 11402, 0)
+st = RS.StartTracker(S)
+check("start: in game < 10 s, far away -> wait", st.tick({"x": 10995, "y": 9700}, 105, 100) == (False, None))
+a, m = st.tick({"x": 10995, "y": 9700}, 111, 100)
+check("...> 10 s -> teleport (try 1)", a and "try 1" in m, m)
+check("...arrived near the start point -> done, no more teleports",
+      st.tick({"x": 7976, "y": 11402}, 116, 100) == (False, None) and st.done)
+check("...walking about near it -> nothing", st.tick({"x": 8067, "y": 11388}, 500, 100) == (False, None))
+# soak 5: the auto-respawn is quicker than the 1 Hz loop -- no dead state is ever read
+a, m = st.tick({"x": 10995, "y": 9700}, 600, 100)
+check("RESPAWN seen only as a jump to the far spawn (no dead read) -> a new life, logged, waits 10 s",
+      not a and m and "new life" in m and not st.done, m)
+check("...5 s into it -> still waiting", st.tick({"x": 10995, "y": 9700}, 605, 100) == (False, None))
+a, m = st.tick({"x": 10995, "y": 9701}, 611, 100)
+check("...> 10 s into the new life -> teleport", a and "try 1" in m, m)
+check("...our own teleport (a jump TO the start) is not a new life",
+      st.tick({"x": 7976, "y": 11402}, 616, 100) == (False, None) and st.done)
+# sprint v3: a teleport mid-flee left every later walk "stopped" for 16 minutes
+st4 = RS.StartTracker(S)
+check("BUSY (an action running) when due -> waits", st4.tick({"x": 10995, "y": 9700, "busy": True}, 111, 100) == (False, None))
+check("...still busy 20 s on -> still waits", st4.tick({"x": 10995, "y": 9700, "busy": True, "action_queue": [1]}, 131, 100) == (False, None))
+a, m = st4.tick({"x": 10995, "y": 9700}, 133, 100)
+check("...idle -> teleports", a, m)
+st5 = RS.StartTracker(S)
+st5.tick({"x": 10995, "y": 9700, "busy": True}, 111, 100)
+a, m = st5.tick({"x": 10995, "y": 9700, "busy": True}, 142, 100)
+check("...busy for over 30 s -> teleports anyway (a stuck busy flag must not strand him)", a, m)
+st2 = RS.StartTracker(S)
+st2.tick({"x": 7976, "y": 11402}, 111, 100)
+st2.tick({"dead": True}, 200, 100)
+st2.tick({"x": 10995, "y": 9700}, 205, 100)
+a, m = st2.tick({"x": 10995, "y": 9700}, 216, 100)
+check("a dead state read, then far -> teleports again 10 s into the life", a, m)
+st3 = RS.StartTracker(S)
+for i in range(7):
+    a, m = st3.tick({"x": 10995, "y": 9700}, 111 + i * 5, 100)
+check("teleport capped at 5 tries a life", st3.tries == 5 and not a, str(st3.tries))
+check("walking 20 tiles far from the start is not a new life", not st3.tick({"x": 11015, "y": 9700}, 200, 100)[1])
+
+# sprint v3: every Rosewood death was within 120 tiles of the one start house -> rotate
+P = RS.TOWNS["rosewood"]
+st6 = RS.StartTracker(P)
+check("rotation: first life goes to the first house", st6.start == P[0])
+st6.tick({"x": 7976, "y": 11402}, 111, 100)
+st6.tick({"x": 8033, "y": 11429}, 200, 100)              # walks off and dies here...
+a, m = st6.tick({"x": 10995, "y": 9700}, 300, 100)        # ...respawn in Muldraugh
+far = min(RS.math.hypot(st6.start[0] - 8033, st6.start[1] - 11429), 1e9)
+check("...a death near the first house -> the next start is the house furthest from it (> 600 tiles)",
+      st6.start != P[0] and far > 600 and "next start" in (m or ""), f"{st6.start} {far:.0f} {m}")
+a, m = st6.tick({"x": 10995, "y": 9700}, 311, 100)
+check("...and the teleport goes THERE", a == st6.start, str(a))
+s1 = st6.start
+st6.tick({"x": s1[0], "y": s1[1]}, 316, 100)
+st6.tick({"dead": True}, 400, 100)
+check("...a death read at the second house -> the next start is far from both deaths",
+      st6.start not in (P[0], s1) and len(st6.deaths) == 2, f"{st6.start} {st6.deaths}")
+st6.tick({"dead": True}, 401, 100)
+check("...two dead reads of one death count once", len(st6.deaths) == 2, str(st6.deaths))
+check("a single X,Y,Z start still works", RS.StartTracker((1, 2, 0)).start == (1, 2, 0))
+
+# sprints v3-v4: a whole-number teleport left him at 7975.96,11401.92; every path failed 45 min
+st7 = RS.StartTracker(P)
+a, m = st7.tick({"x": 7975.96, "y": 11401.92}, 101, 100)
+check("session start ON a start point's corner -> teleport once to it (middle added at send)", a == P[0] and "corner" in m, str((a, m)))
+check("...then not again", st7.tick({"x": 7976.5, "y": 11402.5}, 106, 100) == (False, None))
+st8 = RS.StartTracker(P)
+check("...already in the middle of the tile -> no teleport", st8.tick({"x": 7976.5, "y": 11402.4}, 101, 100) == (False, None))
+
+# 3-hour run 4: a respawn teleported to a house with a horde of 9-10 round it; dead 36 s later
+st9 = RS.StartTracker(P)
+st9.tick({"x": 10995, "y": 9700}, 111, 100)
+a, m = st9.tick({"x": 10995, "y": 9700}, 112, 100)
+first = st9.start
+check("bad landing: the teleport is sent", a == first, str(a))
+a, m = st9.tick({"x": first[0] + 0.5, "y": first[1] + 0.5}, 116, 100, [3.0, 5.0, 8.0, 11.0, 20.0])
+check("...4 within 12 of the landing, 4 s in -> on at once to another house, the first counted as a death",
+      a and a != first and "bad landing" in m and (first[0], first[1]) in st9.deaths, str((a, m, st9.deaths)))
+a2, m2 = st9.tick({"x": a[0] + 0.5, "y": a[1] + 0.5}, 120, 100, [5.0, 25.0])
+check("...the next landing quiet (1 within 12) -> stays", not a2, str((a2, m2)))
+a3, m3 = st9.tick({"x": a[0] + 0.5, "y": a[1] + 0.5}, 200, 100, [3.0, 4.0, 5.0, 6.0])
+check("...a crowd long after the landing (80 s) is no bad landing (the reflexes handle it)", not a3, str((a3, m3)))
+import tempfile as _tf, os as _os
+_dp = _os.path.join(_tf.mkdtemp(), "deaths.json")
+sA = RS.StartTracker(P, _dp)
+sA.tick({"x": 7976.5, "y": 11402.5}, 111, 100)
+sA.tick({"dead": True}, 120, 100)
+sB = RS.StartTracker(P, _dp)
+check("deaths persist across sessions: a new tracker starts away from the last session's death",
+      sB.deaths == [(7976.5, 11402.5)] and sB.start != P[0], str((sB.deaths, sB.start)))
+
+# sprint v14: a respawn with a horde on it died 32 s in, the teleport waiting for him to stop fleeing
+st10 = RS.StartTracker(P)
+st10.tick({"x": 7976.5, "y": 11402.5}, 101, 100)
+st10.tick({"x": 10998, "y": 9700, "busy": True}, 200, 100)            # respawn read: a new life at 200
+a, m = st10.tick({"x": 10998, "y": 9700, "busy": True}, 204, 100, [2.0, 5.0, 9.0])
+check("respawn with zombies within 12, busy fleeing, 4 s in -> teleports NOW (no idle wait)", a, m)
+st11 = RS.StartTracker(P)
+st11.tick({"x": 7976.5, "y": 11402.5}, 101, 100)
+st11.tick({"x": 10998, "y": 9700}, 200, 100)
+a, m = st11.tick({"x": 10998, "y": 9700}, 204, 100, [25.0])
+check("...quiet respawn (none within 12) -> the usual 10 s first", not a, m)
+
+print()
+print(f"{len(FAILS)} FAILED: {FAILS}" if FAILS else "all passed")
+sys.exit(1 if FAILS else 0)

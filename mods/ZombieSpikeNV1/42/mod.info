@@ -1,0 +1,4 @@
+name=ZOMBIE Spike - NV1 Perception Throughput
+id=ZombieSpikeNV1
+author=Project ZOMBIE
+description=Phase 0 verification spike for NV1. Measures whether serialising game state to disk at 4 Hz hitches the render thread. Read-only perception plus an indoor-confined scripted patrol. No admin powers, no cheats.

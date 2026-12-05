@@ -1,0 +1,4 @@
+name=ZOMBIE Spike - NV2 Action Enqueue
+id=ZombieSpikeNV2
+author=Project ZOMBIE
+description=Phase 0 verification spike. Tests whether a client-side mod can enqueue ISTimedActions that a Build 42 dedicated server accepts, given the 42.13.1 server-authority shift. Read-only diagnostics + player-initiated test actions only. No admin powers, no cheats.

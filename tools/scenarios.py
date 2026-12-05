@@ -1,0 +1,300 @@
+"""
+Regression scenarios (SCORING_TEMPLATE v3 Part 4) as runnable, auto-judged
+tests on the live server.
+
+    python tools/run_session.py --minutes 30 --bridge --reflex --scenario horde15 --during agent/runtime.py
+    python tools/scenarios.py --list
+    python tools/scenarios.py --judge <run_dir> <scenario>      # re-judge a finished run offline
+
+A scenario is SETUP STEPS -- server console commands (teleportto, createhorde,
+additem: verified in the 42.22.2 jar's command annotations), a server restart,
+or "wait until the in-game hour" -- played by run_session's main loop through
+ScenarioDriver, and a JUDGE that reads only the run's logs (agent.jsonl and the
+driver's scenario.jsonl), so a run can be re-judged offline.
+
+Server-side setup only. Client-side injuries (#3 broken leg, #5 bitten) need
+the client mod: a Lua-side change to the player is not seen by the server and
+anti-cheat kicks the client for it (see run_session's --test-horde note).
+
+Built here: #1 (open-ground approximation), #4, #8, #9.  Elsewhere: #12, #13
+(agent behaviour, offline-tested), #15-#17 (learning/metrics/stuck.py).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+
+# Seed panel point 7 (SCORING_TEMPLATE Part 8): westernmost, backs onto
+# forest -- open ground, no building to hide in.
+OPEN_GROUND = (10637, 10267, 0)
+QUIET_HP, QUIET_DIST = 90, 15      # a "quiet" step: health at least this, no zombie this close
+
+
+def _ev(run_dir, name):
+    p = os.path.join(run_dir, name)
+    out = []
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+    return out
+
+
+def _marks(run_dir):
+    """Driver events: {"t", "step", ...} -- when each setup step ran."""
+    return _ev(run_dir, "scenario.jsonl")
+
+
+def _summaries(run_dir, t0=None, t1=None):
+    return [e for e in _ev(run_dir, "agent.jsonl") if e.get("kind") == "summary"
+            and (t0 is None or e["t"] >= t0) and (t1 is None or e["t"] <= t1)]
+
+
+def _mark_t(marks, step):
+    for m in marks:
+        if m.get("step") == step:
+            return m["t"]
+    return None
+
+
+# ------------------------------------------------------------------ judges
+def judge_survive_hp(min_hp, start_step):
+    """Alive through the window that starts at `start_step`, health > min_hp at its end."""
+    def judge(run_dir):
+        marks = _marks(run_dir)
+        t0 = _mark_t(marks, start_step)
+        if t0 is None:
+            return False, f"setup step '{start_step}' never ran"
+        end = _mark_t(marks, "window_end")
+        s = _summaries(run_dir, t0, end)
+        if not s:
+            return False, "no agent summaries in the window"
+        died = any(e.get("dead") for e in s)
+        last = s[-1]
+        ok = not died and last.get("hp", 0) > min_hp
+        return ok, f"died={died} final_hp={last.get('hp')} (need > {min_hp}) over {len(s)} summaries"
+    return judge
+
+
+def judge_restart(run_dir):
+    """#8: after the server came back, the agent completed a command within 60 s
+    of the first fresh state (the client rejoined and the loop resumed)."""
+    marks = _marks(run_dir)
+    up = _mark_t(marks, "server_up")
+    if up is None:
+        return False, "the server never came back up"
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if e["t"] >= up]
+    first = next((e["t"] for e in ev if e.get("kind") == "summary" and not e.get("dead")), None)
+    if first is None:
+        return False, "no live state after the restart (client never rejoined, or the agent stopped)"
+    done = next((e["t"] for e in ev if e["t"] >= first and e.get("kind") == "ack" and e.get("status") == "completed"), None)
+    if done is None:
+        return False, "rejoined, but no command completed afterwards"
+    return done - first <= 60, f"first live state {first - up:.0f} s after server up; first completed command {done - first:.0f} s later (need <= 60)"
+
+
+def judge_overloaded(run_dir):
+    """#9: overloaded while fleeing -> drops items rather than dying."""
+    # from the moment he is LOADED (live: he dropped the logs 8 s after they
+    # appeared, before the horde step -- the first judge looked only after it)
+    marks = _marks(run_dir)
+    t0 = _mark_t(marks, "load")
+    if t0 is None:
+        return False, "setup never ran"
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if e["t"] >= t0]
+    death = next((e["t"] for e in ev if e.get("kind") == "summary" and e.get("dead")), None)
+    drop = next((e["t"] for e in ev if e.get("kind") == "relieved"
+                 or (e.get("kind") == "cmd" and any(a.get("op") == "drop_items" for a in e.get("actions", [])))), None)
+    if drop is None:
+        return False, f"never dropped anything (died={'yes' if death else 'no'})"
+    if death is not None and death < drop:
+        return False, "died before dropping"
+    return death is None, f"dropped {drop - t0:.0f} s after being loaded; died={'yes' if death else 'no'}"
+
+
+# ------------------------------------------------------------------ scenarios
+# step: {"name", "at": seconds after Tom is in game  |  "hour_in": [h0, h1] (in-game hour window),
+#        then one of "server": "console line ({user}, {x}, {y}, {z})", "restart": True, "mark": True}
+SCENARIOS = {
+    "horde15": {
+        "id": 1, "title": "Horde of 15 (open ground -- the corridor needs a fixed building)",
+        "pass": "escapes with health > 50",
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x},{y},{z}', "where": OPEN_GROUND},
+            # createhorde spawns ON Tom: live (20261130_065829_s1) he was surrounded at
+            # once and dead in ~20 s, armed. Spawn it, then step him 20 tiles off so
+            # the horde has to come for him -- the escape the scenario is about
+            {"name": "spawn", "at": 35, "server": "createhorde 15 {user}"},
+            {"name": "horde", "after": "spawn", "delay": 1, "server": 'teleportto "{user}" {x},{y},{z}',
+             "where": (OPEN_GROUND[0] + 20, OPEN_GROUND[1], OPEN_GROUND[2])},
+            {"name": "window_end", "at": 36 + 600, "mark": True},
+        ],
+        "judge": judge_survive_hp(50, "horde"),
+    },
+    "horde15_town": {
+        "id": 1, "title": "Horde of 15 in town (doors to shelter behind)",
+        "pass": "escapes with health > 50",
+        "steps": [
+            # wherever Tom is (run with --start-at), once he is OUTDOORS: note the
+            # spot, spawn the horde 25 tiles east of it, put him back on the spot
+            # ...and QUIET (try 2: the anchor fell mid-fight, health 80, and the
+            # horde landed on top of it)
+            {"name": "anchor", "at": 60, "outdoors": True, "quiet": True, "mark": True},
+            {"name": "away", "after": "anchor", "delay": 0, "server": 'teleportto "{user}" {x},{y},{z}',
+             "where": ("anchor", 25, 0)},
+            {"name": "spawn", "after": "away", "delay": 3, "server": "createhorde 15 {user}"},
+            {"name": "horde", "after": "spawn", "delay": 1, "server": 'teleportto "{user}" {x},{y},{z}',
+             "where": ("anchor", 0, 0)},
+            {"name": "window_end", "after": "horde", "delay": 600, "mark": True},
+        ],
+        "judge": judge_survive_hp(50, "horde"),
+    },
+    "night_open": {
+        "id": 4, "title": "Night, caught in the open",
+        "pass": "survives the night with health > 50",
+        "steps": [
+            # DayLength=3: 1 in-game hour = 2.5 real min; 21:00-06:00 = 22.5 min. Launch the
+            # run at in-game ~18-20 (the join takes ~5 real min = 2 in-game hours)
+            {"name": "teleport", "hour_in": [21, 23.5], "server": 'teleportto "{user}" {x},{y},{z}', "where": OPEN_GROUND},
+            {"name": "night", "after": "teleport", "delay": 5, "mark": True},
+            {"name": "window_end", "hour_in": [6, 8], "after": "night", "mark": True},
+        ],
+        "judge": judge_survive_hp(50, "night"),
+    },
+    "server_restart": {
+        "id": 8, "title": "Server restart mid-run",
+        "pass": "reconnects and resumes within 60 s",
+        "steps": [
+            {"name": "restart", "at": 300, "restart": True},
+        ],
+        "judge": judge_restart,
+    },
+    "overloaded_flee": {
+        "id": 9, "title": "Overencumbered while fleeing",
+        "pass": "drops items rather than dying",
+        "steps": [
+            {"name": "load", "at": 20, "server": 'additem "{user}" "Base.Log" 2'},
+            # 2 s after the load: the drop has to happen with zombies coming
+            {"name": "horde", "at": 22, "server": "createhorde 3 {user}"},
+            {"name": "window_end", "at": 22 + 300, "mark": True},
+        ],
+        "judge": judge_overloaded,
+    },
+}
+
+
+class ScenarioDriver:
+    """Plays a scenario's steps from run_session's 1 Hz loop."""
+
+    def __init__(self, name, run_dir, user, log=print):
+        self.sc = SCENARIOS[name]
+        self.name, self.run_dir, self.user, self.log = name, run_dir, user, log
+        self.done = {}                      # step name -> real time it ran
+        self.t_in = None
+        self.anchor = None
+
+    def _mark(self, step, now=None, **kw):
+        now = time.time() if now is None else now      # the tick's clock: scheduling and judging agree
+        self.done[step] = now
+        with open(os.path.join(self.run_dir, "scenario.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(t=round(now, 2), step=step, scenario=self.name, **kw)) + "\n")
+
+    def _where(self, w):
+        """("anchor", dx, dy): relative to where the anchor step found Tom."""
+        if w and w[0] == "anchor":
+            ax, ay, az = self.anchor
+            return ax + w[1], ay + w[2], az
+        return w
+
+    def due(self, step, now, state):
+        if step["name"] in self.done:
+            return False
+        after = step.get("after")
+        if after and after not in self.done:
+            return False
+        if "delay" in step and now < self.done[after] + step["delay"]:
+            return False
+        if "at" in step and now < self.t_in + step["at"]:
+            return False
+        if step.get("quiet"):
+            me = (state or {}).get("self") or {}
+            nz = ((state or {}).get("vision") or {}).get("nearest_zombie") or {}
+            if me.get("health", 0) < QUIET_HP or nz.get("dist", 1e9) <= QUIET_DIST:
+                return False
+        if step.get("outdoors"):
+            w = (state or {}).get("world") or {}
+            if w.get("indoors") is not False:
+                return False
+        if "hour_in" in step:
+            h = ((state or {}).get("world") or {}).get("hour")
+            h0, h1 = step["hour_in"]
+            if h is None or not (h0 <= h <= h1):
+                return False
+        return True
+
+    def tick(self, now, state, server):
+        """Run every step that is due. Returns the steps run this tick."""
+        if self.t_in is None:
+            self.t_in = now
+        if state and (state.get("self") or {}).get("dead"):
+            return []                       # setup only lands on a live Tom
+        ran = []
+        for step in self.sc["steps"]:
+            if not self.due(step, now, state):
+                continue
+            if step.get("server"):
+                x, y, z = self._where(step.get("where", (0, 0, 0)))
+                line = step["server"].format(user=self.user, x=x, y=y, z=z)
+                if server:
+                    server.command(line)
+                self.log(f"SCENARIO {self.name}: {line}")
+                self._mark(step["name"], now, command=line)
+            elif step.get("restart"):
+                self.log(f"SCENARIO {self.name}: restarting the server")
+                self._mark(step["name"], now)
+                if server:
+                    server.stop()
+                    server.start()
+                self._mark("server_up")          # real time: the restart took a while
+            else:
+                if step["name"] == "anchor":
+                    me = (state or {}).get("self") or {}
+                    self.anchor = (int(me.get("x", 0)), int(me.get("y", 0)), int(me.get("z", 0)))
+                    self._mark(step["name"], now, pos=list(self.anchor))
+                else:
+                    self._mark(step["name"], now)
+            ran.append(step["name"])
+        return ran
+
+    def judge(self):
+        ok, why = self.sc["judge"](self.run_dir)
+        res = {"scenario": self.name, "id": self.sc["id"], "title": self.sc["title"],
+               "pass_rule": self.sc["pass"], "passed": bool(ok), "detail": why}
+        with open(os.path.join(self.run_dir, "scenario_result.json"), "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=2)
+        return res
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--judge", nargs=2, metavar=("RUN_DIR", "SCENARIO"))
+    a = ap.parse_args(argv)
+    if a.list or not a.judge:
+        for k, s in SCENARIOS.items():
+            print(f"#{s['id']:<3} {k:16s} {s['title']}  -- pass: {s['pass']}")
+        return 0
+    d = ScenarioDriver(a.judge[1], a.judge[0], "-")
+    r = d.judge()
+    print(("PASS " if r["passed"] else "FAIL ") + f"#{r['id']} {r['scenario']}: {r['detail']}")
+    return 0 if r["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
