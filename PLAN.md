@@ -26,6 +26,9 @@
 >   3.4 (3 in‑game days, 8 of 10 runs). Both gate M3.
 > - **Current work is crowd combat** (clearing packs of 5–9 zombies), which grew out of
 >   the soak‑test deaths. It isn't a v2.0 task; see the GitHub milestone "Crowd combat".
+> - **The LLM is for chat with players and long‑term goals**, not survival control: it is too
+>   slow for that. Survival stays with T0 and the utility agent (see §1).
+> - **Crowd combat is task 3.10 under its own milestone (MC)**, approved 2026‑12‑05.
 > - **Live status is tracked on GitHub** (Issues and the Projects board) and in
 >   `docs/AGENT.md`. The task list in §4 now carries a status tag per task:
 >   ✅ done · 🟡 built, success criterion not yet met or not yet measured · ⬜ not started.
@@ -157,6 +160,8 @@ Improvement comes from **reflection + tuned utility weights + persistent map mem
 
 The honest division: **the LLM makes Tom smart; Lua keeps him alive.**
 
+> **2026‑12‑05 (v2.1):** the LLM's role is **player interaction (chat) and long‑term goal planning**. Measured latency (V13, seconds per call on CPU) is too slow for it to control Tom's survival actions, so those stay with the reflex layer and the utility agent. Tom runs with no LLM today; P3 adds it.
+
 ---
 
 ## 2. Architecture
@@ -277,7 +282,7 @@ Directory: `%USERPROFILE%\Zomboid\Lua\zombie\`. Atomic writes (`*.tmp` → renam
   "vision": {
     "radius": 20,
     "zombies": [{"id": 8812, "x": 10718, "y": 9425, "dist": 7.2, "aware": true, "los": true}],
-    "players": [{"name": "Dave", "x": 10705, "y": 9419, "dist": 8.1}],
+    "players": [{"name": "Player1", "x": 10705, "y": 9419, "dist": 8.1}],
     "containers": [{"x": 10710, "y": 9423, "z": 0, "type": "counter", "searched": false}],
     "exits": [{"x": 10709, "y": 9430, "type": "door", "locked": false}]
   },
@@ -319,7 +324,7 @@ Directory: `%USERPROFILE%\Zomboid\Lua\zombie\`. Atomic writes (`*.tmp` → renam
 ```
 ```json
 {"schema":1,"seq":77,"messages":[
-  {"from":"Dave","channel":"say","text":"you got any bandages?","tick":1392003}]}
+  {"from":"Player1","channel":"say","text":"you got any bandages?","tick":1392003}]}
 ```
 
 #### `goal.schema.json` — the LLM's only output
@@ -418,6 +423,13 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
   - ⬜ **3.9e** Scenarios 11 and 14 (rural route and rural loot preferred): needs the agent to make route and loot‑site choices · **L**
   - ⬜ **3.9f** Live judges for 12 and 13 (offline‑tested only) · **S**
   - *Scenarios 6 and 7 are P4 (chat and geofence) and stay with 3.7 / 3.8.*
+- 🟡 **3.10 Crowd combat** *(added v2.1, approved 2026‑12‑05; milestone MC)* — Deps: 2.7, 3.4 · Success: **in the standard crowd episode (9 minutes, packs of 5–9), packs are cleared in full with 0 deaths, including packs of 8–9** · **L** · **Status:** packs of 5–7 cleared; 8–9 not yet. Results in `docs/AGENT.md`.
+  - 🟡 **3.10a** Clear packs of 8–9 within a 9‑minute episode, 0 deaths · #2 (with #3 string‑out, #6 packs vanishing at spawn)
+  - 🟡 **3.10b** Kill efficiency kept as a regression check: about 10 swings per kill armed, about 10 shoves unarmed; zero‑damage ground hits explained (#4)
+  - 🟡 **3.10c** Rest and recover: sit to regain endurance and heal when tired or hurt, then re‑engage · #5
+  - ⬜ **3.10d** Bandage while chased: stop the bleeding without needing 13 clear tiles first
+  - ⬜ **3.10e** Crawlers tracked apart from knocked‑down zombies and treated as threats · #19
+  - 🟡 **3.10f** Wash dirty rags at a sink (the sink's Wash menu); a water bottle only when water is spare and no clean source is near
 - ⬜ **3.5 T3 deliberative planner** — Deps: 3.4, 1.6, 1.7 · Success: **≥ 95 % of 200 calls schema‑valid; p95 ≤ 15 s CPU; every invalid response falls back to 3.4 with zero stalls** · **M** · *Baseline 9.42 s CPU / 0.84 s GPU.*
 - ⬜ **3.5a T2 reactive planner** — Deps: 3.5 · Success: **p95 trigger→goal‑committed ≤ 5 s CPU (≤ 1 s GPU) with PZ running; ≥ 99 % schema‑valid; rate limit enforced** · **M** · risk: trigger storms.
 - ⬜ **3.5b State‑tail projection + device profiles** *(new)* — Deps: 3.5a · Deliverable: `agent/strategy/project_state.py`, `profiles/{thin,rich}.yaml` · Success: **thin profile ≤ 120 tokens and rich ≤ 400; both schema‑valid; profile recorded in every run log; switching profiles changes no other behaviour** · **M** · *Implements §2.4. Directly buys ~150 ms per 10 tokens on CPU.*
@@ -458,11 +470,12 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
 | **M0** ✅ | **Phase 0 go/no‑go** *(passed: all five NVs answered yes)* | NV1, NV2, NV3, NV4, NV6 answered in writing. **If NV2 fails, the project is re‑scoped before any further build.** |
 | **M1** ✅ | Read game state | `state.json` validates on 10k consecutive writes at 4 Hz; < 1 ms mean added frame time; external Python renders a live text view |
 | **M2** 🟡 | Execute basic actions *(28 of 30 built, 26 proven; #7)* | ≥ 30 of 33 ops verified in‑game on the private server; ack for every command; kill switch < 500 ms |
-| **M3** 🟡 | Survive autonomously (SP) *(in progress; #8, #9)* | **Utility‑AI baseline, no LLM**: survives ≥ 3 in‑game days in 8/10 runs on the Muldraugh panel; death rate ≤ 1/30 min (D6); regression scenarios 1–17 pass; 0 unhandled crashes |
+| **M3** 🟡 | Survive autonomously (SP) *(in progress; #8, #9)*. "SP" here means a solo test: Tom survives 3 in‑game days on his own, with no player interfering. It runs on the private MP server. | **Utility‑AI baseline, no LLM**: survives ≥ 3 in‑game days in 8/10 runs on the Muldraugh panel; death rate ≤ 1/30 min (D6); regression scenarios 1–17 pass; 0 unhandled crashes |
 | **M4** | Preference steering | `prefs.yaml` shifts ≥ 60 % of goal‑minutes within 10 in‑game minutes; farming preference ≥ 2× Farming XP vs baseline (n=10, significant) |
 | **M5** | Joins multiplayer | Joins the private B42.20 server with `DoLuaChecksum=true`, plays 2 h alongside a human, 0 anti‑cheat entries, 0 desyncs, auto‑reconnects |
 | **M6** | In‑game chat | Responds in character within 5 s; 0 unprompted messages in a 30‑min idle soak; rate limits enforced; red‑team corpus 100 % blocked; disclosure answer correct |
 | **M6b** | Reactive responsiveness | **p95 ≤ 5 s trigger→committed goal, CPU‑only, PZ running**; holds with a T3 call in flight; **warm‑up gate passed before join** |
+| **MC** 🟡 | **Crowd combat** *(added v2.1; own milestone, not an M3 gate)* | Task 3.10: packs of 5–9 cleared in 9‑minute episodes with 0 deaths, kill efficiency held, rest, bleeding and crawlers handled |
 | **M7** | Demonstrable improvement | Champion after ≥ 5 tuning generations beats the M3 baseline on the **frozen v3 composite**, paired bootstrap **p < 0.05 over the 20‑run panel**, held‑out panel confirms, all 17 gates pass, no metric regresses > 10 % |
 
 ---
@@ -584,7 +597,7 @@ Stuck time is **not scored** — it is pass/fail gates 15–17, with the three d
 - **Anti‑griefing, hard‑coded above the planner:** never attack a player; never enter a claimed safehouse; never take from a container in a claimed base; never block a doorway > 10 s; never siphon a vehicle not found empty; drop and retreat if a player says "leave".
 - **Player reports:** the dashboard keeps 24 h of replayable actions. Any complaint → export the window, idle Tom while reviewing. Repeat offence in a behaviour class → **disable that class**, don't "tune it down".
 - **No cheating, stated positively:** no admin powers, no debug menu, no spawning, no teleport, no god mode, no seeing through fog, no reading server state the client wasn't sent. **Tom's perception is exactly what the client already knows** — checkable in code review of the serializer.
-- **Private server (D3)** means the consent paperwork is internal, but Dave is a real person and the disclosure rules apply to him in full.
+- **Private server (D3)** means the consent paperwork is internal, but the other players are real people and the disclosure rules apply to them in full.
 
 ---
 
