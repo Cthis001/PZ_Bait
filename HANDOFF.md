@@ -3,6 +3,10 @@
 **Written:** 2026-09-26 · **Read this first in a new session.**
 Everything below was verified by running it, not recalled.
 
+> **2026-12-05:** this is a September snapshot. Current status and results are in
+> `docs/AGENT.md` and the GitHub Projects board. Machine-specific details moved to
+> `HANDOFF.local.md` (local only).
+
 ---
 
 ## 1. What this is
@@ -17,58 +21,32 @@ college. Witty, dark-humoured fatalist. Persistent and relentless. Speaks little
 Burger Flipper +2 · Hearty Appetite +4 · Fast Metabolism +2 · Gymnast −5 · Cat's Eyes −3.
 He starts underweight and needs above-average calories — a deliberately hard start.
 
-**User's standing preferences:** deep domain knowledge of PZ (when they contradict the
-game files, check the files — they have been right). Terse directives, expects long
-autonomous execution then a report. Not fluent in ML/stats jargon — explain plainly with
-measured numbers. Willing to spend months getting the foundation right.
-
 ---
 
-## 2. Locations — everything you need
+## 2. Locations
 
-### Project root
-```
-C:\Users\c_thi\OneDrive\Documents\AI_Hermes\Zombie\
-```
+Machine-specific paths, the server name, the Python path and the hardware are in
+**`HANDOFF.local.md`** (not committed; `*.local.*` is gitignored). Ask the project owner
+for a copy. The generic layout:
 
-### Game install (read-only reference; the authority for every API question)
 ```
-C:\Program Files (x86)\Steam\steamapps\common\ProjectZomboid\
-  media/lua/                          vanilla Lua — grep this before assuming any API
-  media/scripts/generated/items/food.txt        nutrition data (722 items)
-  media/scripts/generated/characters/           traits + professions (the real source)
-  media/maps/Muldraugh, KY/spawnpoints.lua      the 10-point seed panel
-  projectzomboid.jar                  Java classes — decompile when Lua has no answer
-```
-
-### Game data / runtime output
-```
-C:\Users\c_thi\Zomboid\
-  Server/itchy.ini                    server config (Mods=, anti-cheat, sleep, chat limits)
-  Server/itchy_SandboxVars.lua        DayLength=3 (1 in-game day = 1 REAL HOUR)
-  mods/                               installed mods live here (copy from repo mods/)
-  console.txt                         primary diagnostic for load failures
-  Logs/*DebugLog-server.txt           SERVER-side errors (coop spawns a separate process)
-  Lua/zombie/state.json               NV1 perception output, live
-  Lua/zombie_perf/nv1_results.txt     NV1 results, 9 blocks
-  Lua/zombie_spike/nv2_log.txt        NV2 action probes
-  Lua/zombie_spike/nv3_log.txt        NV3 chat probes
-  Lua/zombie/acquisition_ledger.jsonl NOT YET CREATED — first real ledger run
+<project root>/                         this repository
+<PZ install>/                           Steam: steamapps/common/ProjectZomboid/
+  media/lua/                            vanilla Lua: grep this before assuming any API
+  media/scripts/generated/items/food.txt         nutrition data (722 items)
+  media/scripts/generated/characters/            traits + professions (the real source)
+  media/maps/Muldraugh, KY/spawnpoints.lua       the 10-point seed panel
+  projectzomboid.jar                    Java classes: decompile when Lua has no answer
+<Zomboid user dir>/                     ~/Zomboid
+  Server/<server>.ini                   server config (Mods=, anti-cheat, sleep, chat limits)
+  Server/<server>_SandboxVars.lua       DayLength=3 (1 in-game day = 1 real hour)
+  mods/                                 installed mods (copy from repo mods/)
+  console.txt                           primary diagnostic for load failures
+  Logs/*DebugLog-server.txt             server-side errors (coop spawns a separate process)
 ```
 
-### Python
-```
-C:/Users/c_thi/AppData/Local/Python/bin/python.exe     3.14.2, has pip + lupa
-```
-The Hermes venv python has **no pip**. Use the path above for everything.
-
-### Hardware
-```
-i9-12900H : 6 P-cores (12 threads) + 8 E-cores = 14 physical / 20 logical
-RAM       : 39.7 GB
-GPU       : RTX 3070 Ti Laptop, 8 GB
-Ollama    : qwen3:0.6b, qwen3:1.7b, qwen3:4b  (all pulled)
-```
+Python 3.14 with `pip` and `lupa`. A local Ollama with qwen3:0.6b / 1.7b / 4b is only
+needed for the benchmark scripts in `bench/`.
 
 ---
 
@@ -106,15 +84,13 @@ mods/ZombieSpikeNV3/  ZBChat_Main.lua                     chat probes
 mods/ZombieAcq/       ZBAcq_Ledger.lua                    acquisition ledger (UNTESTED IN GAME)
 ```
 
-### Verify everything still works — run these five
+### Verify everything still works: run these five
 ```bash
-cd "C:/Users/c_thi/OneDrive/Documents/AI_Hermes/Zombie"
-PY=C:/Users/c_thi/AppData/Local/Python/bin/python.exe
-$PY tools/luacheck.py                      # 8/8 files parse cleanly
-$PY tools/test_state_build.py              # ALL CHECKS PASSED
-$PY tools/test_paired_sampler.py           # PAIRED ACCUMULATOR VERIFIED
-$PY learning/metrics/test_acquisition.py   # ALL TESTS PASSED  (22)
-$PY tools/test_acq_pipeline.py             # ALL PIPELINE TESTS PASSED
+python tools/luacheck.py                      # 8/8 files parse cleanly
+python tools/test_state_build.py              # ALL CHECKS PASSED
+python tools/test_paired_sampler.py           # PAIRED ACCUMULATOR VERIFIED
+python learning/metrics/test_acquisition.py   # ALL TESTS PASSED  (22)
+python tools/test_acq_pipeline.py             # ALL PIPELINE TESTS PASSED
 ```
 **All five passed as of 2026-09-26.** If one fails, that is a regression, not a surprise.
 
@@ -149,14 +125,14 @@ $PY tools/test_acq_pipeline.py             # ALL PIPELINE TESTS PASSED
 **Validate the acquisition ledger in a live game.** Everything else is done or deferred.
 
 ### Setup
-1. Edit `C:\Users\c_thi\Zomboid\Server\itchy.ini` line 67 → `Mods=ZombieAcq`
-2. Enable **ZOMBIE Acquisition Ledger** in the in-game Mods menu (**both** are required —
+1. In `<Zomboid user dir>/Server/<server>.ini`, set `Mods=ZombieAcq`
+2. Enable **ZOMBIE Acquisition Ledger** in the in-game Mods menu (**both** are required:
    in coop the server INI decides what loads, and an unlisted mod silently never loads)
 3. Check for orphaned servers first:
    `powershell -NoProfile -Command "Get-Process java -ErrorAction SilentlyContinue"`
    Any `java.exe` alive while PZ is closed holds UDP 16261 and the next launch fails
    during "initializing the save". Kill with `Stop-Process -Id <id> -Force`.
-   (`taskkill //PID` does **not** work in this git-bash — the `//` is mangled.)
+   (`taskkill //PID` does **not** work in git-bash: the `//` is mangled.)
 
 ### Run
 Right-click ground → **ZOMBIE Acquisition** → **START ledger**. Then ~20 minutes: loot
@@ -164,7 +140,7 @@ food, forage, eat something, fill a water bottle, leave perishables in a contain
 
 ### Analyse
 ```bash
-$PY learning/metrics/parse_ledger.py ~/Zomboid/Lua/zombie/acquisition_ledger.jsonl
+python learning/metrics/parse_ledger.py ~/Zomboid/Lua/zombie/acquisition_ledger.jsonl
 ```
 
 ### Three things that must be confirmed — all currently unverified
@@ -191,7 +167,7 @@ food_security_rate = 0.50 acquisition_rate + 0.30 responsiveness + 0.20 (1 - dis
 ```
 Amended 2026-09-26: `safe nights slept` → **`nights survived`** (sleep is off in MP).
 Consequence recorded: survival is now effectively **0.30** of the composite, because
-`nights survived` correlates ~1.0 with `survival_days`. Deliberate, per the user.
+`nights survived` correlates ~1.0 with `survival_days`. Deliberate.
 
 ### `acquisition_rate` — eight decisions, in `docs/ACQUISITION_SPEC.md`
 ```
@@ -225,10 +201,10 @@ mid-campaign invalidates every earlier comparison.
 3. **`getNumVisibleZombies()` alone undercounts badly.** "Visible" = in the view cone.
    Always sum `visible + chasing + veryClose` (vanilla does). Two 20-minute outdoor runs
    reported `peak=2` before this was found; after the fix, `peak=43`.
-4. **In coop, `Server/itchy.ini` `Mods=` decides what loads** — not just the client menu.
+4. **In coop, `Server/<server>.ini` `Mods=` decides what loads** — not just the client menu.
    An unlisted mod never loads and produces zero output with no error.
 5. **Orphaned `java.exe` holds UDP 16261** and presents as save corruption.
-6. **The user's account is admin, so chat limits did not apply.** `ChatMessageCharacterLimit=200`
+6. **The host account is admin, so chat limits did not apply.** `ChatMessageCharacterLimit=200`
    and `ChatMessageSlowModeTime=3` are real for Tom (an ordinary player) but were bypassed
    by `IgnoreChatSlowMode` during testing. **Assume both apply. Re-test from Tom's account.**
 7. **Numbers in specs can be wrong by 100×.** The kcal fallback was specified as
@@ -236,11 +212,11 @@ mid-campaign invalidates every earlier comparison.
    median ratio is **10.6**. Extract data from the install, never hand-enter it.
 8. **F6 is vanilla "Fast Forward x3."** Free F-keys: F7, F8, F9, F12.
 9. **`python -c` one-liners get flagged for approval and can hang.** Write a script file.
-10. **Verify the user's claims against the artifact before objecting.** They were right
-    about the trait build and I was wrong, because I grepped the wrong directory.
-11. **`sed -i` in this git-bash converts CRLF files to LF.** It did this to `itchy.ini`. Edit
+10. **Check claims against the game files before objecting.** A trait-build dispute was
+    settled by the files, after grepping the wrong directory first.
+11. **`sed -i` in this git-bash converts CRLF files to LF.** It did this to `<server>.ini`. Edit
     game config files with a Python script using `read_bytes`/`write_bytes`. A backup from
-    before the ZombieAcq edit is at `Server/itchy.ini.bak_preacq`.
+    before the ZombieAcq edit is at `Server/<server>.ini.bak_preacq` (see HANDOFF.local.md).
 
 ---
 
@@ -277,7 +253,7 @@ minutes with the entire Python side switched off.
 
 ---
 
-## 10. Open questions for the user
+## 10. Open questions
 
 1. **Tom's separate Steam account / PZ install** is still not set up. Needed for the
    non-admin chat-limit re-test and for parallel instances.
