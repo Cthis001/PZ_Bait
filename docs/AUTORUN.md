@@ -68,7 +68,7 @@ first were Tom respawning idle into the same 40 zombies, one of them 5 s after s
 is a consequence of a character that doesn't act yet, not a respawn fault. **The 40 test
 zombies stay in the saved world** near the Muldraugh spawn points.
 
-**Testing deaths:** `--test-horde N` makes the supervisor type `createhorde 40 Clay` into
+**Testing deaths:** `--test-horde N` makes the supervisor type `createhorde 40 Tom` into
 the server console N s into the session, repeating every 60 s (at most 5 times) until a death.
 **Never kill the player from client Lua.** I tried `p:Kill(nil)`. The client showed a death
 and a respawn, but the server never saw either. The respawned character didn't exist on the
@@ -113,11 +113,11 @@ The server is always stopped with `quit`.
 - **A manual launch never auto-joins.** The mod acts only if `autorun.txt` exists, has a
   `run_id`, and its `expires_ms` is in the future. The supervisor deletes the file when every
   session ends (in a `finally` block), and the expiry covers a crash of the supervisor itself.
-- **Account:** the client joins as `Clay`, the username that owns the existing character in
+- **Account:** the client joins as `Tom`, the username that owns the existing character in
   `players.db`, so it is the same character. The password for the dedicated server's account
   was generated once and is kept in `Zomboid/zombie_autorun_account.txt`, outside the project.
   It is not your Steam password.
-- **On the dedicated server, Clay is not admin**, unlike the coop host. This is the
+- **On the dedicated server, Tom is not admin**, unlike the coop host. This is the
   non-admin setup the chat-limit retest (V40) needs.
 
 ## Installed config changes (backups next to each file)

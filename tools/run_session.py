@@ -28,7 +28,7 @@ the exact build (see ZBAuto.BUILD) and checks the new character has it.
 wrong build. Still manual: JOINING with an already-dead character (only
 happens if the game died between a death and the respawn).
 
-Account: the client joins as --user (default "Clay", the username that owns
+Account: the client joins as --user (default "Tom", the username that owns
 the existing character in players.db). The server password for that account
 is generated once and kept in Zomboid/zombie_autorun_account.txt, outside the
 project folder.
@@ -929,7 +929,7 @@ def main(argv=None):
     ap.add_argument("--server", default="itchy")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", default="16261")
-    ap.add_argument("--user", default="Clay")
+    ap.add_argument("--user", default="Tom")
     ap.add_argument("--no-respawn", action="store_true",
                     help="quit 15 s after a death instead of respawning as Tom")
     ap.add_argument("--bridge", action="store_true",

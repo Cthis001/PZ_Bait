@@ -45,30 +45,30 @@ T = 1_000_000.0
 # ---------------------------------------------------------------- driver
 d = tempfile.mkdtemp()
 srv = FakeServer()
-dr = SC.ScenarioDriver("horde15", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("horde15", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv)
 check("horde15: nothing before its step times", srv.lines == [], str(srv.lines))
 dr.tick(T + 21, state(), srv)
 check("...20 s in: teleport to open ground (teleportto syntax from the jar's annotations)",
-      srv.lines == ['teleportto "Clay" 10637,10267,0'], str(srv.lines))
+      srv.lines == ['teleportto "Tom" 10637,10267,0'], str(srv.lines))
 dr.tick(T + 36, state(), srv)
-check("...35 s in: createhorde 15", srv.lines[-1] == "createhorde 15 Clay", str(srv.lines))
+check("...35 s in: createhorde 15", srv.lines[-1] == "createhorde 15 Tom", str(srv.lines))
 dr.tick(T + 38, state(), srv)
 check("...then Tom is stepped 20 tiles off, so the horde has to come for him (live: spawned ON him, dead in 20 s)",
-      srv.lines[-1] == 'teleportto "Clay" 10657,10267,0', str(srv.lines))
+      srv.lines[-1] == 'teleportto "Tom" 10657,10267,0', str(srv.lines))
 dr.tick(T + 40, state(), srv)
 check("...each step runs once", len(srv.lines) == 3, str(srv.lines))
 marks = SC._marks(d)
 check("...steps are logged with times (scenario.jsonl)", [m["step"] for m in marks] == ["teleport", "spawn", "horde"], str(marks))
 
 d = tempfile.mkdtemp(); srv = FakeServer()
-dr = SC.ScenarioDriver("horde15", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("horde15", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv)
 dr.tick(T + 21, state(dead=True), srv)
 check("setup never lands on a dead Tom (waits for the respawn)", srv.lines == [], str(srv.lines))
 
 d = tempfile.mkdtemp(); srv = FakeServer()
-dr = SC.ScenarioDriver("night_open", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("night_open", d, "Tom", log=lambda m: None)
 dr.tick(T, state(hour=14.0), srv)
 check("night_open: at 14:00 -> waits", srv.lines == [])
 dr.tick(T + 600, state(hour=21.5), srv)
@@ -83,20 +83,20 @@ dr.tick(T + 2000, state(hour=6.5), srv)
 check("...window ends in the morning", "window_end" in dr.done)
 
 d = tempfile.mkdtemp(); srv = FakeServer()
-dr = SC.ScenarioDriver("server_restart", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("server_restart", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv)
 dr.tick(T + 301, state(), srv)
 check("server_restart: 300 s in -> stop then start the server, server_up marked",
       srv.stops == 1 and srv.starts == 1 and "server_up" in dr.done)
 
 d = tempfile.mkdtemp(); srv = FakeServer()
-dr = SC.ScenarioDriver("overloaded_flee", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("overloaded_flee", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv); dr.tick(T + 21, state(), srv); dr.tick(T + 23, state(), srv)
 check("overloaded_flee: additem two logs (18 kg), then a horde of 3",
-      srv.lines == ['additem "Clay" "Base.Log" 2', "createhorde 3 Clay"], str(srv.lines))
+      srv.lines == ['additem "Tom" "Base.Log" 2', "createhorde 3 Tom"], str(srv.lines))
 
 d = tempfile.mkdtemp(); srv = FakeServer()
-dr = SC.ScenarioDriver("horde15_town", d, "Clay", log=lambda m: None)
+dr = SC.ScenarioDriver("horde15_town", d, "Tom", log=lambda m: None)
 def tst(ind, hp=100, zd=40):
     return {"self": {"dead": False, "x": 8000.4, "y": 11400.6, "z": 0, "health": hp},
             "world": {"hour": 12, "indoors": ind}, "vision": {"nearest_zombie": {"dist": zd}}}
@@ -106,7 +106,7 @@ dr.tick(T + 61.5, tst(False, hp=80), srv); dr.tick(T + 61.6, tst(False, zd=4), s
 check("...outdoors but mid-fight (health 80, or a zombie 4 tiles off) -> still waits", srv.lines == [], str(srv.lines))
 dr.tick(T + 62, tst(False), srv); dr.tick(T + 65, tst(False), srv); dr.tick(T + 66, tst(False), srv)
 check("...outdoors: off 25 tiles east, horde of 15 there, back on his spot",
-      srv.lines == ['teleportto "Clay" 8025,11400,0', "createhorde 15 Clay", 'teleportto "Clay" 8000,11400,0'], str(srv.lines))
+      srv.lines == ['teleportto "Tom" 8025,11400,0', "createhorde 15 Tom", 'teleportto "Tom" 8000,11400,0'], str(srv.lines))
 
 # ---------------------------------------------------------------- judges
 def summaries(t0, hps, dead_at=None):
