@@ -2,10 +2,14 @@
 
 **Tom** is an AI agent that plays **Project Zomboid Build 42 (42.22.2)** in real
 time on a private multiplayer server, and is measured episode by episode as he
-improves. Tom runs **without an LLM**: a fast Lua reflex layer inside the game
-plus a Python utility agent that decides what to do next.
+improves. Survival runs **without an LLM**: a fast Lua reflex layer inside the game
+plus a Python utility agent that decides what to do next. An LLM is planned later
+for chatting with players and for long-term goals; it is too slow to control
+survival actions.
 
-The current focus is **crowd combat**: clearing a pack of 5–9 zombies by
+The plan, milestones and task status are in [`PLAN.md`](PLAN.md) (v2.1).
+
+The current focus is **crowd combat** (PLAN task 3.10, its own milestone): clearing a pack of 5–9 zombies by
 baiting one or two away at a time, killing them, and repeating, while fleeing
 when flanked and resting to recover when tired or hurt.
 
@@ -42,7 +46,8 @@ when flanked and resting to recover when tired or hurt.
 Kill-mode baseline: 9.5 swings per kill. No deaths in the last 8 lives.
 
 **Open:** packs of 8–9 not yet cleared within 9 minutes; resting hasn't yet
-been seen working live. Full history and analysis: [`docs/AGENT.md`](docs/AGENT.md).
+been seen working live. Next milestone after crowd combat: **M3**, Tom surviving
+3 in-game days on his own (PLAN tasks 3.3, 3.4, 3.9). Full history and analysis: [`docs/AGENT.md`](docs/AGENT.md).
 
 ## Repository layout
 
