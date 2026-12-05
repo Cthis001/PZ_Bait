@@ -70,3 +70,9 @@ Running live episodes needs Project Zomboid B42, the mods copied into the
 game's `mods` folder, and a server. See [`CONTRIBUTING.md`](CONTRIBUTING.md)
 for the episode command, workflow and the house rules (game facts verified
 with `javap`, line endings preserved exactly).
+
+## License and credits
+
+MIT, see [`LICENSE`](LICENSE). The code was written with the help of Claude
+(Anthropic). Project Zomboid and its files belong to The Indie Stone and are not
+part of this repository or covered by this license.
