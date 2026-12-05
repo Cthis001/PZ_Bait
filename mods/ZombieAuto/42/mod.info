@@ -1,0 +1,4 @@
+name=ZOMBIE Autorun
+id=ZombieAuto
+author=Project ZOMBIE
+description=Lets tools/run_session.py run a play session unattended: joins the server from the main menu, starts the acquisition ledger, quits after a set time or after a death. Does nothing unless the supervisor has written a fresh zombie/autorun.txt.

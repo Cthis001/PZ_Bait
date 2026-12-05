@@ -1,0 +1,5822 @@
+{
+ "_meta": {
+  "source": "C:/Program Files (x86)/Steam/steamapps/common/ProjectZomboid\\media/scripts/generated/items/food.txt",
+  "items": 722,
+  "with_calories": 597,
+  "needs_fallback": 34,
+  "fallback_items": [
+   "BarleySeed",
+   "BarleySheaf",
+   "BarleySheafDried",
+   "CanPipe_Tobacco",
+   "CatFoodBag",
+   "Chum",
+   "Cigar",
+   "CigaretteRolled",
+   "CigaretteSingle",
+   "Cigarillo",
+   "Cornflour2",
+   "Cornmeal2",
+   "DogFoodBag",
+   "FishGuts",
+   "GrassTuft",
+   "HayTuft",
+   "HempBundle",
+   "HempBundleDried",
+   "Pepper",
+   "PowderedGarlic",
+   "PowderedOnion",
+   "RyeSeed",
+   "RyeSheaf",
+   "RyeSheafDried",
+   "Salad",
+   "SaladClay",
+   "Salt",
+   "SeasoningSalt",
+   "SmokingPipe_Tobacco",
+   "Teabag2",
+   "Wasabi",
+   "WheatSeed",
+   "WheatSheaf",
+   "WheatSheafDried"
+  ]
+ },
+ "items": {
+  "Base.Acorn": {
+   "kcal": 55.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 180.0,
+   "days_rotten": 365.0,
+   "perishable": true
+  },
+  "Base.AligatorGar": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Allsorts": {
+   "kcal": 16.6,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.AmericanLadyCaterpillar": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Animal_Brain": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Animal_Brain_Small": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Antibiotics": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Apple": {
+   "kcal": 95.0,
+   "hunger": -16.0,
+   "thirst": -7.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Avocado": {
+   "kcal": 227.0,
+   "hunger": -16.0,
+   "thirst": -7.0,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.BBQSauce": {
+   "kcal": 980.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Bacon": {
+   "kcal": 160.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BaconBits": {
+   "kcal": 10.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BaconRashers": {
+   "kcal": 40.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BagelPlain": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BagelPoppy": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BagelSesame": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Baguette": {
+   "kcal": 532.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BaguetteDough": {
+   "kcal": 532.0,
+   "hunger": -15.0,
+   "thirst": 15.0,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BaguetteSandwich": {
+   "kcal": 360.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BaitFish": {
+   "kcal": 30.0,
+   "hunger": -3.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.BakingTray_Muffin": {
+   "kcal": 520.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BakingTray_Muffin_Recipe": {
+   "kcal": 520.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Baloney": {
+   "kcal": 200.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.BaloneySlice": {
+   "kcal": 33.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.BalsamicVinegar": {
+   "kcal": 1250.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Banana": {
+   "kcal": 105.0,
+   "hunger": -16.0,
+   "thirst": -5.0,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.BandedWoolyBearCaterpillar": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.BarleySeed": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.BarleySheaf": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.BarleySheafDried": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Basil": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BasilDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.BeanBowl": {
+   "kcal": 170.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.BeautyBerry": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Beef": {
+   "kcal": 440.0,
+   "hunger": -80.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.BeefJerky": {
+   "kcal": 410.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.BellPepper": {
+   "kcal": 30.0,
+   "hunger": -8.0,
+   "thirst": -2.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.BerryBlack": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryBlue": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryGeneric1": {
+   "kcal": 12.0,
+   "hunger": -5.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryGeneric2": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryGeneric3": {
+   "kcal": 8.0,
+   "hunger": -5.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryGeneric4": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryGeneric5": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BerryPoisonIvy": {
+   "kcal": 23.0,
+   "hunger": -5.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Biscuit": {
+   "kcal": 160.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BlackCrappie": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.BlackSage": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.BlackSageDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Blackbeans": {
+   "kcal": 45.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BlueCatfish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Bluegill": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.BouillonCube": {
+   "kcal": 16.0,
+   "hunger": -3.0,
+   "thirst": 5.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Bread": {
+   "kcal": 532.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BreadDough": {
+   "kcal": 532.0,
+   "hunger": -24.0,
+   "thirst": 15.0,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BreadSlices": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Broccoli": {
+   "kcal": 11.0,
+   "hunger": -9.0,
+   "thirst": -4.0,
+   "days_fresh": 4.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BrusselSprouts": {
+   "kcal": 119.0,
+   "hunger": -20.0,
+   "thirst": -5.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BucketOfSoup": {
+   "kcal": 202.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BucketOfStew": {
+   "kcal": 202.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Bull_Head_Angus": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Bull_Head_Holstein": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Bull_Head_Simmental": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.BunsHamburger": {
+   "kcal": 708.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BunsHamburger_single": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BunsHotdog": {
+   "kcal": 532.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.BunsHotdog_single": {
+   "kcal": 177.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Burger": {
+   "kcal": 440.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BurgerRecipe": {
+   "kcal": 440.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Burrito": {
+   "kcal": 500.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.BurritoRecipe": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Butter": {
+   "kcal": 3200.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cabbage": {
+   "kcal": 180.0,
+   "hunger": -24.0,
+   "thirst": -10.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CabbageRoll": {
+   "kcal": 110.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeBlackForest": {
+   "kcal": 90.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeCarrot": {
+   "kcal": 70.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeCheeseCake": {
+   "kcal": 80.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeChocolate": {
+   "kcal": 90.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakePrep": {
+   "kcal": 800.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.CakeRaw": {
+   "kcal": 560.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.CakeRedVelvet": {
+   "kcal": 80.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeSlice": {
+   "kcal": 70.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CakeStrawberryShortcake": {
+   "kcal": 75.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Calf_Head_Angus": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Calf_Head_Holstein": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Calf_Head_Simmental": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CanPipe_Tobacco": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandiedApple": {
+   "kcal": 250.0,
+   "hunger": -18.0,
+   "thirst": -4.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.CandyCaramels": {
+   "kcal": 170.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyCorn": {
+   "kcal": 32.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyFruitSlices": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyGummyfish": {
+   "kcal": 110.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyMolasses": {
+   "kcal": 160.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyNovapops": {
+   "kcal": 120.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CandyPackage": {
+   "kcal": 500.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Candycane": {
+   "kcal": 16.6,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedBellPepper": {
+   "kcal": 180.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedBellPepper_Open": {
+   "kcal": 180.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedBolognese": {
+   "kcal": 540.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedBologneseOpen": {
+   "kcal": 540.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CannedBroccoli": {
+   "kcal": 55.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedBroccoli_Open": {
+   "kcal": 55.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedCabbage": {
+   "kcal": 360.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedCabbage_Open": {
+   "kcal": 360.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedCarrots": {
+   "kcal": 125.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedCarrots2": {
+   "kcal": 10.5,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedCarrotsOpen": {
+   "kcal": 10.5,
+   "hunger": -12.0,
+   "thirst": -4.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedCarrots_Open": {
+   "kcal": 125.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedChili": {
+   "kcal": 260.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedChiliOpen": {
+   "kcal": 260.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CannedCorn": {
+   "kcal": 315.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedCornOpen": {
+   "kcal": 315.0,
+   "hunger": -16.0,
+   "thirst": -4.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedCornedBeef": {
+   "kcal": 720.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedCornedBeefOpen": {
+   "kcal": 720.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedEggplant": {
+   "kcal": 342.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedEggplant_Open": {
+   "kcal": 342.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedFruitBeverage": {
+   "kcal": 250.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedFruitBeverageOpen": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": -85.0,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CannedFruitCocktail": {
+   "kcal": 250.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedFruitCocktailOpen": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CannedLeek": {
+   "kcal": 216.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedLeek_Open": {
+   "kcal": 216.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedMilk": {
+   "kcal": 472.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedMilkOpen": {
+   "kcal": 472.0,
+   "hunger": -10.0,
+   "thirst": -10.0,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CannedMushroomSoup": {
+   "kcal": 160.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedMushroomSoupOpen": {
+   "kcal": 160.0,
+   "hunger": -10.0,
+   "thirst": -4.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedPeaches": {
+   "kcal": 250.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedPeachesOpen": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CannedPeas": {
+   "kcal": 280.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedPeasOpen": {
+   "kcal": 280.0,
+   "hunger": -16.0,
+   "thirst": -3.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedPineapple": {
+   "kcal": 250.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedPineappleOpen": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.CannedPotato": {
+   "kcal": 210.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedPotato2": {
+   "kcal": 175.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedPotatoOpen": {
+   "kcal": 175.0,
+   "hunger": -18.0,
+   "thirst": -7.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedPotato_Open": {
+   "kcal": 210.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedRedRadish": {
+   "kcal": 15.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedRedRadish_Open": {
+   "kcal": 15.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedRoe": {
+   "kcal": 56.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedRoe_Open": {
+   "kcal": 150.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CannedSardines": {
+   "kcal": 150.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedSardinesOpen": {
+   "kcal": 150.0,
+   "hunger": -14.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedTomato": {
+   "kcal": 56.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 30.0,
+   "days_rotten": 60.0,
+   "perishable": true
+  },
+  "Base.CannedTomato2": {
+   "kcal": 90.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CannedTomatoOpen": {
+   "kcal": 90.0,
+   "hunger": -12.0,
+   "thirst": -8.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.CannedTomato_Open": {
+   "kcal": 56.0,
+   "hunger": -48.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Capers": {
+   "kcal": 10.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Carrots": {
+   "kcal": 25.0,
+   "hunger": -8.0,
+   "thirst": -4.0,
+   "days_fresh": 6.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.CatFoodBag": {
+   "kcal": null,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 365.0,
+   "days_rotten": 547.0,
+   "perishable": true
+  },
+  "Base.CatTreats": {
+   "kcal": 70.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 365.0,
+   "days_rotten": 547.0,
+   "perishable": true
+  },
+  "Base.Cauliflower": {
+   "kcal": 24.0,
+   "hunger": -9.0,
+   "thirst": -4.0,
+   "days_fresh": 4.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Caviar": {
+   "kcal": 150.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Centipede": {
+   "kcal": 60.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Centipede2": {
+   "kcal": 60.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Cereal": {
+   "kcal": 2360.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CerealBowl": {
+   "kcal": 295.0,
+   "hunger": -20.0,
+   "thirst": -15.0,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chamomile": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.ChamomileDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.ChannelCatfish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Cheese": {
+   "kcal": 113.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 20.0,
+   "perishable": true
+  },
+  "Base.Cherry": {
+   "kcal": 5.0,
+   "hunger": -3.0,
+   "thirst": -1.0,
+   "days_fresh": 4.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.Chicken": {
+   "kcal": 230.0,
+   "hunger": -33.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ChickenFeather": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.ChickenFillet": {
+   "kcal": 230.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ChickenFoot": {
+   "kcal": 70.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ChickenFried": {
+   "kcal": 260.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ChickenNuggets": {
+   "kcal": 230.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.ChickenWhole": {
+   "kcal": 1495.0,
+   "hunger": -160.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ChickenWings": {
+   "kcal": 190.0,
+   "hunger": -19.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Chicken_Chick_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chicken_Hen_Brown_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chicken_Hen_White_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chicken_Rooster_Head_Brown": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chicken_Rooster_Head_White": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Chives": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.ChivesDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.ChocoCakes": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate": {
+   "kcal": 850.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.ChocolateChips": {
+   "kcal": 50.0,
+   "hunger": -6.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.ChocolateCoveredCoffeeBeans": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_Butterchunkers": {
+   "kcal": 230.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_Candy": {
+   "kcal": 110.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_Crackle": {
+   "kcal": 230.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_Deux": {
+   "kcal": 250.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_GalacticDairy": {
+   "kcal": 190.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_HeartBox": {
+   "kcal": 1700.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_RoysPBPucks": {
+   "kcal": 230.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_Smirkers": {
+   "kcal": 280.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chocolate_SnikSnak": {
+   "kcal": 230.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Chum": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cigar": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CigaretteRolled": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CigaretteSingle": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cigarillo": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cilantro": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.CilantroDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CilantroSeed": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cinnamon": {
+   "kcal": 1.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CinnamonRoll": {
+   "kcal": 350.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cockroach": {
+   "kcal": 30.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.CocoaPowder": {
+   "kcal": 60.0,
+   "hunger": -30.0,
+   "thirst": 50.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Coffee2": {
+   "kcal": 2.0,
+   "hunger": -30.0,
+   "thirst": 60.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Comfrey": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.ComfreyDried": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CommonMallow": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.CommonMallowDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cone": {
+   "kcal": 15.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 15.0,
+   "days_rotten": 20.0,
+   "perishable": true
+  },
+  "Base.ConeIcecream": {
+   "kcal": 470.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.ConeIcecreamMelted": {
+   "kcal": 470.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.ConeIcecreamToppings": {
+   "kcal": 470.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.CookieChocolateChip": {
+   "kcal": 160.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookieChocolateChipDough": {
+   "kcal": 960.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.CookieJelly": {
+   "kcal": 160.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookiesChocolate": {
+   "kcal": 170.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookiesChocolateDough": {
+   "kcal": 1020.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.CookiesOatmeal": {
+   "kcal": 110.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookiesOatmealDough": {
+   "kcal": 660.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.CookiesShortbread": {
+   "kcal": 120.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookiesShortbreadDough": {
+   "kcal": 720.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.CookiesSugar": {
+   "kcal": 120.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CookiesSugarDough": {
+   "kcal": 720.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.Corn": {
+   "kcal": 88.0,
+   "hunger": -14.0,
+   "thirst": -4.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.CornFrozen": {
+   "kcal": 396.0,
+   "hunger": -20.0,
+   "thirst": -5.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.CornSeed": {
+   "kcal": 24.8,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cornbread": {
+   "kcal": 300.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Corndog": {
+   "kcal": 180.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Cornflour2": {
+   "kcal": null,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Cornmeal2": {
+   "kcal": null,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CorpseAnimal": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Cow_Head_Angus": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Cow_Head_Holstein": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Cow_Head_Simmental": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Crackers": {
+   "kcal": 70.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Crayfish": {
+   "kcal": 40.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Creamocle": {
+   "kcal": 100.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.Creamocle_Melted": {
+   "kcal": 100.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Cricket": {
+   "kcal": 20.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Crisps": {
+   "kcal": 720.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Crisps2": {
+   "kcal": 720.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Crisps3": {
+   "kcal": 720.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Crisps4": {
+   "kcal": 720.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.CrispyRiceSquare": {
+   "kcal": 140.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Croissant": {
+   "kcal": 180.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Cucumber": {
+   "kcal": 33.0,
+   "hunger": -10.0,
+   "thirst": -10.0,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.Cupcake": {
+   "kcal": 305.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Daikon": {
+   "kcal": 54.0,
+   "hunger": -12.0,
+   "thirst": -5.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Dandelions": {
+   "kcal": 25.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Danish": {
+   "kcal": 263.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.DeadBird": {
+   "kcal": 161.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 8.0,
+   "days_rotten": 12.0,
+   "perishable": true
+  },
+  "Base.DeadMouse": {
+   "kcal": 220.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadMousePups": {
+   "kcal": 110.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadMousePupsSkinned": {
+   "kcal": 110.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadMouseSkinned": {
+   "kcal": 220.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadRabbit": {
+   "kcal": 1730.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 8.0,
+   "days_rotten": 12.0,
+   "perishable": true
+  },
+  "Base.DeadRat": {
+   "kcal": 324.0,
+   "hunger": -22.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadRatBaby": {
+   "kcal": 174.6,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadRatBabySkinned": {
+   "kcal": 174.6,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadRatSkinned": {
+   "kcal": 324.0,
+   "hunger": -22.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.DeadSquirrel": {
+   "kcal": 480.0,
+   "hunger": -32.0,
+   "thirst": null,
+   "days_fresh": 8.0,
+   "days_rotten": 12.0,
+   "perishable": true
+  },
+  "Base.Deer_Buck_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Deer_Doe_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Deer_Fawn_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.DehydratedMeatStick": {
+   "kcal": 100.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DentedCan": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dip_NachoCheese": {
+   "kcal": 630.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 60.0,
+   "days_rotten": 75.0,
+   "perishable": true
+  },
+  "Base.Dip_Ranch": {
+   "kcal": 867.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 60.0,
+   "days_rotten": 75.0,
+   "perishable": true
+  },
+  "Base.Dip_Salsa": {
+   "kcal": 140.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 60.0,
+   "days_rotten": 75.0,
+   "perishable": true
+  },
+  "Base.DogFoodBag": {
+   "kcal": null,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 365.0,
+   "days_rotten": 547.0,
+   "perishable": true
+  },
+  "Base.Dogfood": {
+   "kcal": 498.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DogfoodOpen": {
+   "kcal": 498.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Dough": {
+   "kcal": 532.0,
+   "hunger": -15.0,
+   "thirst": 20.0,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.DoughnutChocolate": {
+   "kcal": 180.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.DoughnutFrosted": {
+   "kcal": 180.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.DoughnutJelly": {
+   "kcal": 180.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.DoughnutPlain": {
+   "kcal": 180.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.DriedApricots": {
+   "kcal": 241.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedBlackBeans": {
+   "kcal": 3084.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedChickpeas": {
+   "kcal": 2851.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedKidneyBeans": {
+   "kcal": 3265.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedLentils": {
+   "kcal": 3000.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedSplitPeas": {
+   "kcal": 2217.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.DriedWhiteBeans": {
+   "kcal": 2823.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Chicken": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Cow": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Deer": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Mouse": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Pig": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Rabbit": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Raccoon": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Rat": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Sheep": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Dung_Turkey": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Edamame": {
+   "kcal": 25.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Egg": {
+   "kcal": 63.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.EggBoiled": {
+   "kcal": 63.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.EggCarton": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.EggOmelette": {
+   "kcal": 120.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.EggPoached": {
+   "kcal": 63.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.EggScrambled": {
+   "kcal": 120.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Eggplant": {
+   "kcal": 114.0,
+   "hunger": -16.0,
+   "thirst": -9.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.FishFillet": {
+   "kcal": 205.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.FishFingers": {
+   "kcal": 230.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.FishFried": {
+   "kcal": 210.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.FishGuts": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.FishRoe": {
+   "kcal": 63.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.FishRoeSac": {
+   "kcal": 56.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.FlatheadCatfish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Flax": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.FlaxRippled": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.FlaxSeed": {
+   "kcal": 71.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Flour2": {
+   "kcal": 50.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.FourLeafClover": {
+   "kcal": 1.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.FrenchFries": {
+   "kcal": 203.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.FreshwaterDrum": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.FriedOnionRings": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.FriedOnionRingsCraft": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Fries": {
+   "kcal": 203.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.FrogMeat": {
+   "kcal": 66.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Frozen_ChickenNuggets": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Frozen_FishFingers": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Frozen_FrenchFries": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Frozen_TatoDots": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.FruitSalad": {
+   "kcal": 97.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.FruitSaladClay": {
+   "kcal": 97.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.FudgeePop": {
+   "kcal": 100.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.FudgeePop_Melted": {
+   "kcal": 100.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Garlic": {
+   "kcal": 14.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.GingerPickled": {
+   "kcal": 23.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.GingerRoot": {
+   "kcal": 46.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Gingerbreadman": {
+   "kcal": 160.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Ginseng": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.GrahamCrackers": {
+   "kcal": 70.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.GranolaBar": {
+   "kcal": 270.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.GrapeLeaves": {
+   "kcal": 73.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Grapefruit": {
+   "kcal": 15.0,
+   "hunger": -20.0,
+   "thirst": -50.0,
+   "days_fresh": 6.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Grapes": {
+   "kcal": 62.0,
+   "hunger": -15.0,
+   "thirst": -5.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.GrassTuft": {
+   "kcal": null,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Grasshopper": {
+   "kcal": 25.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Gravy": {
+   "kcal": 79.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.GreenOnions": {
+   "kcal": 0.1,
+   "hunger": -3.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.GreenSunfish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Greenpeas": {
+   "kcal": 70.0,
+   "hunger": -4.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.GreenpeasSeed": {
+   "kcal": 17.5,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.GriddlePanFriedVegetables": {
+   "kcal": 190.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Guacamole": {
+   "kcal": 182.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Gum": {
+   "kcal": 30.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.GummyBears": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.GummyWorms": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HalloweenPumpkin": {
+   "kcal": 404.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.Ham": {
+   "kcal": 1560.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.HamSlice": {
+   "kcal": 260.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.HardCandies": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HayTuft": {
+   "kcal": null,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HempBundle": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.HempBundleDried": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HiHis": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HollyBerry": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Honey": {
+   "kcal": 660.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Hops": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.HopsDried": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrink": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkClay": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkCopper": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkGold": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkMetal": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkRed": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkSilver": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkSpiffo": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkTea": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkTeaCeramic": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkTumbler": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.HotDrinkWhite": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Hotdog": {
+   "kcal": 100.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.HotdogPack": {
+   "kcal": 270.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Hotdog_single": {
+   "kcal": 65.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Hotsauce": {
+   "kcal": 430.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Icecream": {
+   "kcal": 1680.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.IcecreamMelted": {
+   "kcal": 1680.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.IcecreamSandwich": {
+   "kcal": 140.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.IcecreamSandwich_Melted": {
+   "kcal": 140.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Icing": {
+   "kcal": 110.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.JamFruit": {
+   "kcal": 550.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.JamMarmalade": {
+   "kcal": 550.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.JellyBeans": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.JellyRoll": {
+   "kcal": 230.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Jujubes": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Kale": {
+   "kcal": 178.0,
+   "hunger": -16.0,
+   "thirst": -10.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Ketchup": {
+   "kcal": 1480.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Ladybug": {
+   "kcal": 1.5,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Lard": {
+   "kcal": 4095.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.LargemouthBass": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Lavender": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.LavenderPetalsDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Leech": {
+   "kcal": 90.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Leek": {
+   "kcal": 54.0,
+   "hunger": -12.0,
+   "thirst": -5.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Lemon": {
+   "kcal": 17.0,
+   "hunger": -10.0,
+   "thirst": -5.0,
+   "days_fresh": 7.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.LemonBar": {
+   "kcal": 156.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.LemonGrass": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Lettuce": {
+   "kcal": 54.0,
+   "hunger": -15.0,
+   "thirst": -7.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.LicoriceBlack": {
+   "kcal": 22.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.LicoriceRed": {
+   "kcal": 22.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Lime": {
+   "kcal": 17.0,
+   "hunger": -10.0,
+   "thirst": -5.0,
+   "days_fresh": 7.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.Lobster": {
+   "kcal": 120.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Lollipop": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Macandcheese": {
+   "kcal": 690.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 180.0,
+   "days_rotten": 365.0,
+   "perishable": true
+  },
+  "Base.Macaroni": {
+   "kcal": 3360.0,
+   "hunger": -60.0,
+   "thirst": 60.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Maggots": {
+   "kcal": 1.5,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Maki": {
+   "kcal": 12.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Mango": {
+   "kcal": 252.0,
+   "hunger": -20.0,
+   "thirst": -13.0,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.MapleSyrup": {
+   "kcal": 1100.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Margarine": {
+   "kcal": 3255.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Marigold": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.MarigoldDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Marinara": {
+   "kcal": 350.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Marshmallows": {
+   "kcal": 30.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.MayonnaiseFull": {
+   "kcal": 3000.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 13.0,
+   "perishable": true
+  },
+  "Base.MeatDumpling": {
+   "kcal": 28.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MeatPatty": {
+   "kcal": 612.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MeatSteamBun": {
+   "kcal": 35.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Millipede": {
+   "kcal": 60.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Millipede2": {
+   "kcal": 60.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.MincedMeat": {
+   "kcal": 300.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MintCandy": {
+   "kcal": 60.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.MintHerb": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.MintHerbDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.MixedVegetables": {
+   "kcal": 271.0,
+   "hunger": -20.0,
+   "thirst": -5.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Modjeska": {
+   "kcal": 60.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.MonarchCaterpillar": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.MuffinFruit": {
+   "kcal": 120.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.MuffinGeneric": {
+   "kcal": 120.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Muffintray_Biscuit": {
+   "kcal": 960.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric1": {
+   "kcal": 30.0,
+   "hunger": -13.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric2": {
+   "kcal": 30.0,
+   "hunger": -13.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric3": {
+   "kcal": 32.0,
+   "hunger": -15.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric4": {
+   "kcal": 30.0,
+   "hunger": -13.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric5": {
+   "kcal": 32.0,
+   "hunger": -15.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric6": {
+   "kcal": 30.0,
+   "hunger": -13.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomGeneric7": {
+   "kcal": 32.0,
+   "hunger": -13.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MushroomsButton": {
+   "kcal": 15.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Muskellunge": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Mussels": {
+   "kcal": 15.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Mustard": {
+   "kcal": 510.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.MuttonChop": {
+   "kcal": 234.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.MysteryCan": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Nettles": {
+   "kcal": 50.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.NoodleSoup": {
+   "kcal": 52.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Oatmeal": {
+   "kcal": 300.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.OatsRaw": {
+   "kcal": 1500.0,
+   "hunger": -50.0,
+   "thirst": null,
+   "days_fresh": 180.0,
+   "days_rotten": 365.0,
+   "perishable": true
+  },
+  "Base.OilOlive": {
+   "kcal": 2480.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.OilVegetable": {
+   "kcal": 2120.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Olives": {
+   "kcal": 47.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.OmeletteRecipe": {
+   "kcal": 123.0,
+   "hunger": -14.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.OmeletteRecipeForged": {
+   "kcal": 123.0,
+   "hunger": -14.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Onigiri": {
+   "kcal": 25.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Onion": {
+   "kcal": 28.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.OpenBeans": {
+   "kcal": 170.0,
+   "hunger": -24.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Orange": {
+   "kcal": 65.0,
+   "hunger": -12.0,
+   "thirst": -8.0,
+   "days_fresh": 6.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.Oregano": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.OreganoDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Oysters": {
+   "kcal": 15.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.OystersFried": {
+   "kcal": 25.0,
+   "hunger": -6.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Paddlefish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Painauchocolat": {
+   "kcal": 414.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.PanFriedVegetables": {
+   "kcal": 516.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PanFriedVegetables2": {
+   "kcal": 180.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PanFriedVegetablesForged": {
+   "kcal": 516.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Pancakes": {
+   "kcal": 210.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PancakesCraft": {
+   "kcal": 210.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PancakesRecipe": {
+   "kcal": 210.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Parsley": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.ParsleyDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Pasta": {
+   "kcal": 3360.0,
+   "hunger": -60.0,
+   "thirst": 60.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PastaBowl": {
+   "kcal": 330.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.PastaBowlClay": {
+   "kcal": 330.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.PastaPan": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.PastaPanCopper": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.PastaPot": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.PastaPotForged": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Peach": {
+   "kcal": 58.0,
+   "hunger": -12.0,
+   "thirst": -5.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PeanutButter": {
+   "kcal": 2660.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Peanuts": {
+   "kcal": 161.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Pear": {
+   "kcal": 75.0,
+   "hunger": -16.0,
+   "thirst": -7.0,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Peas": {
+   "kcal": 119.0,
+   "hunger": -20.0,
+   "thirst": -5.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Pepper": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PepperHabanero": {
+   "kcal": 15.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PepperHabaneroDried": {
+   "kcal": 15.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PepperJalapeno": {
+   "kcal": 15.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PepperJalapenoDried": {
+   "kcal": 15.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Peppermint": {
+   "kcal": 16.6,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Pepperoni": {
+   "kcal": 180.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 15.0,
+   "days_rotten": 30.0,
+   "perishable": true
+  },
+  "Base.Perogies": {
+   "kcal": 160.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pickles": {
+   "kcal": 5.0,
+   "hunger": -6.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Pie": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PieApple": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PieBlueberry": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PieKeyLime": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PieLemonMeringue": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PiePrep": {
+   "kcal": 189.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.PiePumpkin": {
+   "kcal": 404.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.PieWholeRaw": {
+   "kcal": 189.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.PieWholeRawSweet": {
+   "kcal": 189.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 9.0,
+   "perishable": true
+  },
+  "Base.Pig_Boar_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pig_Boar_Head_Pink": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pig_Piglet_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pig_Piglet_Head_Pink": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pig_Sow_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pig_Sow_Head_Pink": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Pillbug": {
+   "kcal": 1.5,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Pineapple": {
+   "kcal": 452.0,
+   "hunger": -24.0,
+   "thirst": -13.0,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.Pizza": {
+   "kcal": 990.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PizzaRecipe": {
+   "kcal": 1529.0,
+   "hunger": -80.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PizzaWhole": {
+   "kcal": 5940.0,
+   "hunger": -150.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Plantain": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.PlantainDried": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Plonkies": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Popcorn": {
+   "kcal": 120.0,
+   "hunger": -10.0,
+   "thirst": 10.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Poppies": {
+   "kcal": 0.1,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.PoppyPods": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.PoppyPodsDried": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PoppySeed": {
+   "kcal": 31.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Popsicle": {
+   "kcal": 80.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.Popsicle_Melted": {
+   "kcal": 80.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Pork": {
+   "kcal": 300.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.PorkChop": {
+   "kcal": 150.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.PorkRinds": {
+   "kcal": 240.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PotForgedSoupRecipe": {
+   "kcal": 202.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PotForgedStew": {
+   "kcal": 310.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PotOfSoup": {
+   "kcal": 202.0,
+   "hunger": -30.0,
+   "thirst": -30.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PotOfSoupRecipe": {
+   "kcal": 202.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.PotOfStew": {
+   "kcal": 310.0,
+   "hunger": -40.0,
+   "thirst": -40.0,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Potato": {
+   "kcal": 70.0,
+   "hunger": -18.0,
+   "thirst": -7.0,
+   "days_fresh": 28.0,
+   "days_rotten": 280.0,
+   "perishable": true
+  },
+  "Base.PotatoPancakes": {
+   "kcal": 268.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.PowderedGarlic": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PowderedOnion": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Pretzel": {
+   "kcal": 80.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Processedcheese": {
+   "kcal": 70.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Pumpkin": {
+   "kcal": 404.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.PumpkinSeed": {
+   "kcal": 155.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.PumpkinSliced": {
+   "kcal": 40.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.PumpkinSmashed": {
+   "kcal": 80.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.QuaggaCakes": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Rabbit_Head_Appalachian": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbit_Head_CottonTail": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbit_Head_Swamp": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbit_Kitten_Head_Appalachian": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbit_Kitten_Head_CottonTail": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbit_Kitten_Head_Swamp": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Rabbitmeat": {
+   "kcal": 969.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Raccoon_Boar_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Raccoon_Kit_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Raccoon_Sow_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Ramen": {
+   "kcal": 52.0,
+   "hunger": -10.0,
+   "thirst": 40.0,
+   "days_fresh": 365.0,
+   "days_rotten": 730.0,
+   "perishable": true
+  },
+  "Base.RamenBowl": {
+   "kcal": 52.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.RatKing": {
+   "kcal": 1620.0,
+   "hunger": -110.0,
+   "thirst": null,
+   "days_fresh": 0.0,
+   "days_rotten": 0.0,
+   "perishable": true
+  },
+  "Base.RedRadish": {
+   "kcal": 1.0,
+   "hunger": -3.0,
+   "thirst": -1.0,
+   "days_fresh": 3.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.RedearSunfish": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.RefriedBeans": {
+   "kcal": 70.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.RemouladeFull": {
+   "kcal": 150.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 8.0,
+   "days_rotten": 11.0,
+   "perishable": true
+  },
+  "Base.Rice": {
+   "kcal": 2880.0,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.RiceBowl": {
+   "kcal": 160.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.RiceBowlClay": {
+   "kcal": 160.0,
+   "hunger": -12.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.RicePan": {
+   "kcal": 720.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.RicePanCopper": {
+   "kcal": 720.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.RicePaper": {
+   "kcal": 10.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.RicePot": {
+   "kcal": 720.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.RicePotForged": {
+   "kcal": 720.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.RiceVinegar": {
+   "kcal": 20.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.RockCandy": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.RosePetalsDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Rosehips": {
+   "kcal": 81.0,
+   "hunger": -6.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Rosemary": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.RosemaryDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Roses": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.RyeSeed": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.RyeSheaf": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.RyeSheafDried": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Sage": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.SageDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Salad": {
+   "kcal": null,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.SaladClay": {
+   "kcal": null,
+   "hunger": -60.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.Salami": {
+   "kcal": 330.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 15.0,
+   "perishable": true
+  },
+  "Base.SalamiSlice": {
+   "kcal": 66.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 15.0,
+   "perishable": true
+  },
+  "Base.Salmon": {
+   "kcal": 270.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Salt": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Sandwich": {
+   "kcal": 360.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Sauger": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Sausage": {
+   "kcal": 180.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SawflyLarva": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.ScoutCookies": {
+   "kcal": 1200.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SeasoningSalt": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Basil": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Chives": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Cilantro": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Oregano": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Parsley": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Rosemary": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Sage": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seasoning_Thyme": {
+   "kcal": 0.4,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Seaweed": {
+   "kcal": 3.0,
+   "hunger": -3.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SeedPaste": {
+   "kcal": 2120.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.SeedPasteBowl": {
+   "kcal": 2120.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.SesameOil": {
+   "kcal": 120.0,
+   "hunger": -10.0,
+   "thirst": 40.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Sheep_Ewe_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Sheep_Ewe_Head_White": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Sheep_Lamb_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Sheep_Lamb_Head_White": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Sheep_Ram_Head_Black": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Sheep_Ram_Head_White": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Shrimp": {
+   "kcal": 80.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ShrimpDumpling": {
+   "kcal": 120.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ShrimpFried": {
+   "kcal": 160.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.ShrimpFriedCraft": {
+   "kcal": 160.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SilkMothCaterpillar": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.Slug": {
+   "kcal": 90.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Slug2": {
+   "kcal": 90.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Smallanimalmeat": {
+   "kcal": 201.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Smallbirdmeat": {
+   "kcal": 261.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SmallmouthBass": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.SmokingPipe_Tobacco": {
+   "kcal": null,
+   "hunger": 0.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Smore": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 15.0,
+   "perishable": true
+  },
+  "Base.Snail": {
+   "kcal": 90.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.SnoGlobes": {
+   "kcal": 200.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SoupBowl": {
+   "kcal": 124.0,
+   "hunger": -15.0,
+   "thirst": -15.0,
+   "days_fresh": 1.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.SoupBowlClay": {
+   "kcal": 124.0,
+   "hunger": -15.0,
+   "thirst": -15.0,
+   "days_fresh": 1.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.SourCream": {
+   "kcal": 420.0,
+   "hunger": -16.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Soybeans": {
+   "kcal": 25.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.SoybeansSeed": {
+   "kcal": 5.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Soysauce": {
+   "kcal": 20.0,
+   "hunger": -10.0,
+   "thirst": 40.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Spinach": {
+   "kcal": 24.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.SpottedBass": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Springroll": {
+   "kcal": 180.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Squash": {
+   "kcal": 202.0,
+   "hunger": -20.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 28.0,
+   "perishable": true
+  },
+  "Base.Squid": {
+   "kcal": 205.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SquidCalamari": {
+   "kcal": 105.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Steak": {
+   "kcal": 220.0,
+   "hunger": -40.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.StewBowl": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.StewBowlClay": {
+   "kcal": 250.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Strewberrie": {
+   "kcal": 4.0,
+   "hunger": -5.0,
+   "thirst": -1.0,
+   "days_fresh": 2.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.StripedBass": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Sugar": {
+   "kcal": 387.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SugarBeet": {
+   "kcal": 24.0,
+   "hunger": -9.0,
+   "thirst": -4.0,
+   "days_fresh": 4.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.SugarBeetPulpPot": {
+   "kcal": 216.0,
+   "hunger": -45.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.SugarBeetSugarPot": {
+   "kcal": 387.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SugarBeetSyrupPot": {
+   "kcal": 387.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 1.0,
+   "days_rotten": 2.0,
+   "perishable": true
+  },
+  "Base.SugarBrown": {
+   "kcal": 337.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SugarCubes": {
+   "kcal": 44.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SugarPacket": {
+   "kcal": 11.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SunflowerHead": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 13.0,
+   "perishable": true
+  },
+  "Base.SunflowerHeadDried": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SunflowerSeeds": {
+   "kcal": 355.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.SushiEgg": {
+   "kcal": 19.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SushiFish": {
+   "kcal": 19.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.SwallowtailCaterpillar": {
+   "kcal": 27.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.SweetPotato": {
+   "kcal": 70.0,
+   "hunger": -18.0,
+   "thirst": -7.0,
+   "days_fresh": 28.0,
+   "days_rotten": 280.0,
+   "perishable": true
+  },
+  "Base.TVDinner": {
+   "kcal": 670.0,
+   "hunger": -23.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Taco": {
+   "kcal": 400.0,
+   "hunger": -25.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.TacoRecipe": {
+   "kcal": 55.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 15.0,
+   "days_rotten": 20.0,
+   "perishable": true
+  },
+  "Base.TacoShell": {
+   "kcal": 55.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 15.0,
+   "days_rotten": 20.0,
+   "perishable": true
+  },
+  "Base.Tadpole": {
+   "kcal": 90.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.TatoDots": {
+   "kcal": 203.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Teabag2": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": 10.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Termites": {
+   "kcal": 2.5,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.TestHotDrink": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": -20.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Thistle": {
+   "kcal": 45.0,
+   "hunger": -4.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Thyme": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.ThymeDried": {
+   "kcal": 0.1,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TinnedBeans": {
+   "kcal": 170.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TinnedSoup": {
+   "kcal": 125.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TinnedSoupOpen": {
+   "kcal": 125.0,
+   "hunger": -25.0,
+   "thirst": -4.0,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Toast": {
+   "kcal": 177.0,
+   "hunger": -8.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Tobacco": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.Tofu": {
+   "kcal": 30.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.TofuFried": {
+   "kcal": 35.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.Tomato": {
+   "kcal": 14.0,
+   "hunger": -12.0,
+   "thirst": -8.0,
+   "days_fresh": 4.0,
+   "days_rotten": 12.0,
+   "perishable": true
+  },
+  "Base.TomatoPaste": {
+   "kcal": 120.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.Tortilla": {
+   "kcal": 40.0,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.TortillaChips": {
+   "kcal": 420.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TortillaChipsBaked": {
+   "kcal": 120.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.TunaTin": {
+   "kcal": 370.0,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TunaTinOpen": {
+   "kcal": 370.0,
+   "hunger": -18.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.TurkeyEgg": {
+   "kcal": 71.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.TurkeyFeather": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.TurkeyFillet": {
+   "kcal": 230.0,
+   "hunger": -50.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.TurkeyLegs": {
+   "kcal": 230.0,
+   "hunger": -42.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.TurkeyWhole": {
+   "kcal": 1821.0,
+   "hunger": -224.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.TurkeyWings": {
+   "kcal": 200.0,
+   "hunger": -30.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Turkey_Gobbler_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Turkey_Hen_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Turkey_Poult_Head": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": 5.0,
+   "days_rotten": 7.0,
+   "perishable": true
+  },
+  "Base.Turnip": {
+   "kcal": 70.0,
+   "hunger": -18.0,
+   "thirst": -7.0,
+   "days_fresh": 28.0,
+   "days_rotten": 280.0,
+   "perishable": true
+  },
+  "Base.Venison": {
+   "kcal": 440.0,
+   "hunger": -80.0,
+   "thirst": null,
+   "days_fresh": 2.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.Violets": {
+   "kcal": 27.0,
+   "hunger": -2.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Waffles": {
+   "kcal": 80.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.WafflesRecipe": {
+   "kcal": 80.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 5.0,
+   "perishable": true
+  },
+  "Base.Walleye": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Wasabi": {
+   "kcal": null,
+   "hunger": -10.0,
+   "thirst": 20.0,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.WaterPotForgedPasta": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterPotForgedRice": {
+   "kcal": 480.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterPotPasta": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterPotRice": {
+   "kcal": 480.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterRationCan": {
+   "kcal": null,
+   "hunger": null,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.WaterSaucepanPasta": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterSaucepanPastaCopper": {
+   "kcal": 560.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterSaucepanRice": {
+   "kcal": 480.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.WaterSaucepanRiceCopper": {
+   "kcal": 480.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 3.0,
+   "days_rotten": 6.0,
+   "perishable": true
+  },
+  "Base.Watermelon": {
+   "kcal": 1355.0,
+   "hunger": -60.0,
+   "thirst": -140.0,
+   "days_fresh": 6.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.WatermelonSliced": {
+   "kcal": 135.5,
+   "hunger": -6.0,
+   "thirst": -20.0,
+   "days_fresh": 3.0,
+   "days_rotten": 4.0,
+   "perishable": true
+  },
+  "Base.WatermelonSmashed": {
+   "kcal": 271.0,
+   "hunger": -12.0,
+   "thirst": -25.0,
+   "days_fresh": 2.0,
+   "days_rotten": 3.0,
+   "perishable": true
+  },
+  "Base.WheatSeed": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.WheatSheaf": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": 7.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.WheatSheafDried": {
+   "kcal": null,
+   "hunger": -5.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.WhiteBass": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.WhiteCrappie": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.WildEggs": {
+   "kcal": 63.0,
+   "hunger": -7.0,
+   "thirst": null,
+   "days_fresh": 14.0,
+   "days_rotten": 21.0,
+   "perishable": true
+  },
+  "Base.WildGarlic2": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.WildGarlicDried": {
+   "kcal": 0.1,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  },
+  "Base.WinterBerry": {
+   "kcal": 23.0,
+   "hunger": -10.0,
+   "thirst": -1.0,
+   "days_fresh": 6.0,
+   "days_rotten": 10.0,
+   "perishable": true
+  },
+  "Base.Worm": {
+   "kcal": 3.0,
+   "hunger": -1.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.YellowPerch": {
+   "kcal": 159.0,
+   "hunger": -15.0,
+   "thirst": null,
+   "days_fresh": 4.0,
+   "days_rotten": 8.0,
+   "perishable": true
+  },
+  "Base.Yoghurt": {
+   "kcal": 30.0,
+   "hunger": -10.0,
+   "thirst": null,
+   "days_fresh": 10.0,
+   "days_rotten": 15.0,
+   "perishable": true
+  },
+  "Base.Zucchini": {
+   "kcal": 33.0,
+   "hunger": -10.0,
+   "thirst": -10.0,
+   "days_fresh": 6.0,
+   "days_rotten": 14.0,
+   "perishable": true
+  },
+  "Base.cheese_powdered": {
+   "kcal": 130.0,
+   "hunger": -14.0,
+   "thirst": 14.0,
+   "days_fresh": null,
+   "days_rotten": null,
+   "perishable": false
+  }
+ }
+}

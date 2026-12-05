@@ -1,0 +1,4 @@
+name=ZOMBIE Acquisition Ledger
+id=ZombieAcq
+author=Project ZOMBIE
+description=Records food and water acquisition events to a JSONL ledger for the acquisition_rate score term. Inventory diffing with event-based source attribution, plus a daily rot sweep. Read-only observation, manual start/stop, no cheats.

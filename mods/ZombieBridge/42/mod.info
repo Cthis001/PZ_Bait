@@ -1,0 +1,4 @@
+name=ZOMBIE Bridge
+id=ZombieBridge
+author=Project ZOMBIE
+description=File bridge between the game and the ZOMBIE agent (PLAN 2.5): writes zombie/state.json at 4 Hz, reads whitelisted commands from zombie/cmd.json, reports results in zombie/ack.json. Inert unless enabled by the session supervisor or zombie/bridge_enable.txt. zombie/bridge_stop.txt is a kill switch.

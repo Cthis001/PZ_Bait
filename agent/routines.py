@@ -1,0 +1,1172 @@
+"""
+Tactical routines (PLAN 3.3): one per goal, each a GENERATOR that yields a
+list of bridge actions and is sent back the terminal ack results:
+
+    res = yield [{"op": "search_container", "x": .., "y": .., "z": ..}]
+
+The executor (runtime.py) sends the actions, waits for a terminal ack and
+resumes the generator with the results. A routine reads the freshest state
+from `ctx.state`. It returns True (goal done) or False (could not).
+
+Routines decide WHAT to do; how each op is carried out (walk adjacent,
+vanilla timed actions, MP quirks) is entirely the bridge's job.
+"""
+from __future__ import annotations
+
+import math
+import time
+
+from world import INTENT_LEG, ZMAP_HOT, ZMAP_PASS, ZMAP_GROUP
+from utility import KILL_FOCUS
+
+
+def _seg_dist(o, x0, y0, x1, y1):
+    vx, vy = x1 - x0, y1 - y0
+    t = max(0.0, min(1.0, ((o["x"] - x0) * vx + (o["y"] - y0) * vy) / (vx * vx + vy * vy or 1e-9)))
+    return math.hypot(o["x"] - (x0 + t * vx), o["y"] - (y0 + t * vy))
+
+LOOT_TAGS = ["Food", "Water", "Weapon", "Bandage", "Bag", "Rag", "Makeshift"]
+# bandages wanted on hand; cloth (sheets, unworn cotton clothing -- zombie
+# corpses' too) is looted until bandages + RAG_CARRY rippable items reach it
+BANDAGE_WANT, RAG_CARRY = 4, 2
+MAX_CONTAINERS = 6
+
+
+def ok(res) -> bool:
+    return bool(res) and res[0].get("status") == "completed"
+
+
+def reason(res) -> str:
+    return (res[0].get("reason") or "") if res else "no_ack"
+
+
+class Ctx:
+    """What a routine may read: the latest state and the world model."""
+    def __init__(self, world):
+        self.world = world
+        self.state = None
+        self.log = lambda *a, **k: None
+
+
+def me(ctx):
+    return ctx.state["self"]
+
+
+# ------------------------------------------------------------------ building blocks
+HEAVY = 0.85         # carry / carry_max above this -> drop junk first
+LIGHT = 0.70         # ... down to this
+KEEP_FOOD = 4        # food items kept when even dropping junk is not enough
+FOOD_CARRY = 8       # stop LOOTING food at this many items (2x what is kept)
+
+
+def bandage_count(ctx):
+    """CLEAN bandages: a dirty one heals nothing (ISApplyBandage gives it life 0)."""
+    return sum(i.get("n", 1) for i in ctx.state.get("inventory", [])
+               if i.get("bandage") and not i.get("dirty") and i.get("in") != "worn")
+
+
+def dirty_bandaged(ctx):
+    return any(b.get("bandage_dirty") for b in ctx.state["self"].get("body", []))
+
+
+def rag_count(ctx):
+    return sum(i.get("n", 1) for i in ctx.state.get("inventory", []) if i.get("rag") and i.get("in") != "worn")
+
+
+def food_count(ctx):
+    return sum(i.get("n", 1) for i in ctx.state.get("inventory", []) if i.get("food") and i.get("in") != "worn")
+
+
+def carry(ctx):
+    m = me(ctx)
+    return m.get("carry", 0.0), max(1.0, m.get("carry_max", 8.0))
+
+
+def junk(ctx):
+    """What Tom can drop, heaviest first, as (inventory entry, count).
+    Never worn or held; never water, bandages, the best weapon or the first
+    wearable bag; food only past KEEP_FOOD items, and only if nothing else
+    is left to drop."""
+    inv = [i for i in ctx.state.get("inventory", []) if i.get("in") != "worn"]
+    held = ctx.state["self"].get("equipped", {}).get("primary")
+    weapons = sorted([i for i in inv if i.get("weapon")], key=lambda i: -(i.get("cond") or 0))
+    keep_weapon = held or (weapons[0]["id"] if weapons else None)
+    bags = [i for i in inv if i.get("bag")]
+    keep_bag = bags[0]["id"] if bags else None
+    out, food = [], []
+    for i in inv:
+        if i.get("water", 0) > 0 or i.get("bandage"):
+            continue
+        n = i["n"]
+        if i.get("weapon") and i["id"] == keep_weapon:
+            n -= 1
+        if i.get("bag") and i["id"] == keep_bag:
+            n -= 1
+        if n <= 0:
+            continue
+        (food if i.get("food") else out).append((i, n))
+    out.sort(key=lambda t: -(t[0].get("weight", 0) / max(1, t[0]["n"])))
+    nfood = sum(i["n"] for i in inv if i.get("food"))
+    extra = []
+    for i, n in sorted(food, key=lambda t: -(t[0].get("weight", 0) / max(1, t[0]["n"]))):
+        k = min(n, max(0, nfood - KEEP_FOOD))
+        if k:
+            extra.append((i, k)); nfood -= k
+    return out + extra
+
+
+def relieve(ctx):
+    """Live (30-min check): Tom carried 4.3 over his limit and 140 takes
+    failed 'no room' -- he never dropped anything, and an overloaded Tom is
+    slow, which kills him when he has to run. Above HEAVY, drop junk until
+    LIGHT. Returns True if anything was dropped."""
+    c, cmax = carry(ctx)
+    if c <= HEAVY * cmax:
+        return False
+    target, ids, n, dropped = LIGHT * cmax, [], 0, 0.0
+    for i, k in junk(ctx):
+        if c - dropped <= target:
+            break
+        per = i.get("weight", 0) / max(1, i["n"])
+        take = k
+        if per > 0:
+            take = min(k, max(1, int((c - dropped - target) / per + 0.999)))
+        ids.append(i["id"]); n += take; dropped += per * take
+    if not ids:
+        return False
+    res = yield [{"op": "drop_items", "filter": {"items": ids[:16], "max_count": min(100, n)}}]
+    ctx.log("relieved", items=ids[:16], count=n, kg=round(dropped, 2), status=res and res[0].get("status"))
+    return ok(res)
+
+
+def take_tags(ctx, tags):
+    """Only what Tom still needs: one real weapon, one wearable bag."""
+    inv = ctx.state.get("inventory", [])
+    out = list(tags)
+    held = ctx.state["self"].get("equipped", {}).get("primary")
+    held_makeshift = held and any(i["id"] == held and i.get("makeshift") for i in inv)
+    real = any(i.get("weapon") for i in inv) or bool(held and not held_makeshift)
+    if "Weapon" in out and real:
+        out.remove("Weapon")
+    # a stand-in (plank, pan) only while Tom has NO weapon at all
+    if "Makeshift" in out and (held or real or any(i.get("makeshift") for i in inv)):
+        out.remove("Makeshift")
+    if "Bag" in out and any(i.get("bag") for i in inv):
+        out.remove("Bag")
+    # live (flee check): with food uncapped Tom looted it and dropped it again
+    # 7 times in 30 min (43 items, 18.5 kg, fresh meat among them)
+    if "Food" in out and food_count(ctx) >= FOOD_CARRY:
+        out.remove("Food")
+    if "Rag" in out and (bandage_count(ctx) >= BANDAGE_WANT or rag_count(ctx) >= RAG_CARRY):
+        out.remove("Rag")
+    return out
+
+
+def approach(ctx, x, y, z, within=INTENT_LEG, leg=INTENT_LEG, legs=6):
+    """Walk toward (x, y) in legs of `leg` tiles until within `within` of it
+    (a far target: a 40-tile walk fails square_not_loaded). True if there."""
+    for _ in range(legs):
+        m = me(ctx)
+        d = math.hypot(x - m["x"], y - m["y"])
+        if d <= within:
+            return True
+        # Issue 4: around a remembered party, not through it (world.leg_toward)
+        tx, ty, turn, th0, th = ctx.world.leg_toward(ctx.state, x, y, leg)
+        if turn:
+            ctx.log("zmap_detour", turn=turn, threat=round(th0 or 0, 1), taken=round(th, 1),
+                    goal=[int(x), int(y)], known=len(ctx.world.zombies))
+        res = yield [{"op": "walk_to", "x": tx, "y": ty, "z": z}]
+        if not ok(res):
+            return False
+    m = me(ctx)
+    return math.hypot(x - m["x"], y - m["y"]) <= within
+
+
+def loot(ctx, tags, max_containers=MAX_CONTAINERS):
+    """Search nearby unsearched containers, take what matches `tags`.
+    If none are known, walk toward the least-visited direction."""
+    took = 0
+    yield from relieve(ctx)
+    for _ in range(max_containers):
+        cleared = yield from clear_single(ctx)          # Issue 5: one about -> deal with it first
+        if cleared in ("joined", "hurt"):
+            return took > 0
+        # regression scenario #13: a building with >= HOT_ZOMBIES zombies
+        # around it is not entered -- re-target (the next container) instead
+        cands = [c for c in ctx.world.unsearched(ctx.state) if not hot(ctx, c)]
+        # the held container first (see world.INTENT_TTL_S): after a flee it
+        # is no longer the nearest, and picking the nearest anew doubled him back
+        it = ctx.world.intent("container", ctx.state)
+        if it:
+            rec = ctx.world.containers.get("%d,%d,%d" % (it["x"], it["y"], it["z"]))
+            if rec and not rec.get("searched") and rec.get("n", 1) and not hot(ctx, rec):
+                m = me(ctx)
+                if math.hypot(rec["x"] - m["x"], rec["y"] - m["y"]) > INTENT_LEG:
+                    there = yield from approach(ctx, rec["x"], rec["y"], rec["z"])
+                    if not there:
+                        ctx.world.clear_intent("container")
+                        ctx.world.block(rec["x"], rec["y"])
+                        break
+                cands = [rec] + [c for c in cands if c is not rec]
+            else:
+                ctx.world.clear_intent("container")
+        if not cands:
+            break
+        c = cands[0]
+        ctx.world.set_intent("container", c["x"], c["y"], c["z"])
+        res = yield [{"op": "search_container", "x": c["x"], "y": c["y"], "z": c["z"]}]
+        if not ok(res) and reason(res).startswith("unreachable"):
+            # live run 3: 31 of 32 containers sat behind closed doors. Open the
+            # nearest closed, unlocked door near it and try once more.
+            door = nearest_door(ctx, c)
+            if door:
+                dres = yield [{"op": "open_door", "x": door["x"], "y": door["y"], "z": door["z"]}]
+                ctx.log("opened_door_for_container", door=door, status=dres and dres[0].get("status"))
+                if not ok(dres):
+                    # live (loop check 1): the same unreachable door was tried
+                    # 3 times in 5 s, once per container behind it
+                    ctx.world.block(door["x"], door["y"])
+                if ok(dres):
+                    res = yield [{"op": "search_container", "x": c["x"], "y": c["y"], "z": c["z"]}]
+            # user (live): a LOCKED door and Tom never tried the windows. Use
+            # an open one, else open it, else smash it and clear the glass.
+            if not ok(res) and reason(res).startswith("unreachable"):
+                win = nearest_window(ctx, c)
+                if win:
+                    inside = yield from enter_window(ctx, win)
+                    ctx.log("window_for_container", window=win, entered=inside)
+                    if inside:
+                        res = yield [{"op": "search_container", "x": c["x"], "y": c["y"], "z": c["z"]}]
+        ctx.world.mark_searched(c)
+        ctx.world.clear_intent("container")
+        if not ok(res):
+            ctx.log("search_failed", container=c, reason=reason(res))
+            continue
+        yield from relieve(ctx)
+        c_now, cmax = carry(ctx)
+        room = cmax - c_now
+        want = take_tags(ctx, tags)
+        if room < 0.3 or not want:
+            ctx.log("take_skipped", container=c, room=round(room, 2), tags=want)
+            continue
+        n = 10
+        if "Food" in want:
+            n = min(n, max(2, FOOD_CARRY - food_count(ctx)))
+        res = yield [{"op": "take_items", "x": c["x"], "y": c["y"], "z": c["z"],
+                      "filter": {"tags": want, "max_count": n, "max_weight": round(min(50.0, room), 2)}}]
+        if ok(res):
+            took += 1
+    if took == 0:
+        tgt = ctx.world.explore_target(ctx.state)
+        if tgt:
+            # the held exploration target, in legs (see world.INTENT_TTL_S)
+            there = yield from approach(ctx, tgt[0], tgt[1], tgt[2], within=3)
+            ctx.log("explored", target=tgt, status="completed" if there else "failed")
+            ctx.world.clear_intent("explore")
+            if not there:
+                ctx.world.block(tgt[0], tgt[1])        # do not try that spot again
+    return took > 0
+
+
+HOT_ZOMBIES, HOT_RADIUS = 6, 10
+RECLAIM_LEG = 25
+
+
+def hot(ctx, c):
+    """>= HOT_ZOMBIES zombies (reachable or not) within HOT_RADIUS of c."""
+    zs = ctx.state["vision"].get("zombies", [])
+    if sum(1 for z in zs if math.hypot(z["x"] - c["x"], z["y"] - c["y"]) <= HOT_RADIUS) >= HOT_ZOMBIES:
+        return True
+    # Issue 4: or a crowd remembered there (out of view now; fades over game days)
+    return ctx.world.zmap_near(c["x"], c["y"], c.get("z", 0)) >= ZMAP_HOT
+
+
+def nearest_door(ctx, c, within=10):
+    best, bd = None, within
+    for e in ctx.state["vision"].get("exits", []):
+        if e.get("type") != "door" or e.get("open") or e.get("locked") or e.get("barricaded"):
+            continue
+        if ctx.world.is_blocked(e["x"], e["y"], within=0):
+            continue
+        d = math.hypot(e["x"] - c["x"], e["y"] - c["y"])
+        if d <= bd:
+            best, bd = e, d
+    return best
+
+
+def nearest_window(ctx, c, within=12):
+    """The cheapest window near `c`: open or already smashed first, then a
+    closed one (try opening), then a locked one (smash). Never barricaded."""
+    best, bc = None, None
+    for e in ctx.state["vision"].get("exits", []):
+        if e.get("type") != "window" or e.get("barricaded"):
+            continue
+        d = math.hypot(e["x"] - c["x"], e["y"] - c["y"])
+        if d > within or ctx.world.is_blocked(e["x"], e["y"], within=0):
+            continue
+        if e.get("open") or e.get("smashed"):
+            cost = d
+        elif e.get("locked") or e.get("perma_locked"):
+            cost = d + 6          # smashing is loud
+        else:
+            cost = d + 3
+        if bc is None or cost < bc:
+            best, bc = e, cost
+    return best
+
+
+def window_now(ctx, w):
+    """The window at w's square as the latest state sees it (or w)."""
+    for e in ctx.state["vision"].get("exits", []):
+        if e.get("type") == "window" and e["x"] == w["x"] and e["y"] == w["y"] and e.get("z", 0) == w.get("z", 0):
+            return e
+    return w
+
+
+def enter_window(ctx, w):
+    """Get through window `w`: open it, or smash it; clear the glass from a
+    smashed frame (climbing over shards cuts); climb through."""
+    at = {"x": w["x"], "y": w["y"], "z": w["z"]}
+    smashed = bool(w.get("smashed"))
+    if not (w.get("open") or smashed):
+        res = [{"status": "failed", "reason": "locked"}] if (w.get("locked") or w.get("perma_locked"))             else (yield [dict(at, op="open_door")])
+        if not ok(res):
+            res = yield [dict(at, op="smash_window")]
+            if not ok(res):
+                ctx.world.block(w["x"], w["y"])
+                return False
+            smashed = True
+    if smashed and not w.get("glass_removed"):
+        res = yield [dict(at, op="clear_glass")]
+        if not ok(res) and not window_now(ctx, w).get("glass_removed"):
+            # (the game's own view of the window wins over a failed ack: live,
+            # the glass was gone and Tom walked away to a locked door)
+            ctx.world.block(w["x"], w["y"])
+            return False
+    res = yield [dict(at, op="climb_window")]
+    if not ok(res):
+        ctx.world.block(w["x"], w["y"])
+    return ok(res)
+
+
+def first_item(ctx, pred):
+    for i in ctx.state.get("inventory", []):
+        if pred(i):
+            return i
+    return None
+
+
+# ------------------------------------------------------------------ goals
+def fetch_weapon(ctx):
+    """Unarmed and a real weapon is remembered in a searched container: go
+    and take it. The container's weapon count is cleared whatever happens, so
+    a weapon that is gone (or unreachable) is not chased twice."""
+    if "Weapon" not in take_tags(ctx, ["Weapon"]):
+        return False
+    c = ctx.world.known_weapon(ctx.state)
+    if not c:
+        # nothing remembered: go back to where he died -- his body holds his
+        # old weapon (loop check 7: 86 containers searched, not one weapon;
+        # the server world is looted bare by earlier runs)
+        g = ctx.world.nearest_grave(ctx.state)
+        if not g:
+            return False
+        g["reclaimed"] = True
+        res = None
+        leg = RECLAIM_LEG
+        for _ in range(8):                  # far away: short legs (live: a 40-tile leg was "square_not_loaded")
+            m = me(ctx)
+            dx, dy = g["x"] - m["x"], g["y"] - m["y"]
+            d = math.hypot(dx, dy)
+            if d <= 3:
+                break
+            k = min(1.0, leg / d)
+            res = yield [{"op": "walk_to", "x": int(m["x"] + dx * k), "y": int(m["y"] + dy * k), "z": g["z"]}]
+            if not ok(res):
+                if reason(res).startswith("square_not_loaded") and leg > 12:
+                    leg = 12
+                    continue
+                break
+        ctx.log("reclaim_body", grave={k: g[k] for k in ("x", "y", "z")}, status=res and res[0].get("status"),
+                reason=reason(res))
+        return res is None or ok(res)   # loot() then searches the corpse in view like any container
+    at = {"x": c["x"], "y": c["y"], "z": c["z"]}
+    take = dict(at, op="take_items", filter={"tags": ["Weapon", "Makeshift"], "max_count": 1})
+    res = yield [take]
+    if not ok(res) and reason(res).startswith("square_not_loaded"):
+        res = yield [dict(at, op="walk_to")]
+        res = yield [take]
+    c["weapons"] = c["makeshift"] = 0
+    ctx.log("fetch_weapon", container=at, status=res and res[0].get("status"), reason=reason(res))
+    return ok(res)
+
+
+# WASH (user, 2026-12-01): "Tom has 41 dirty rags he is carrying. Better if they
+# were 41 clean rags" -- "it is wash rags under a context menu when clicking on
+# the sink. The bottle idea should only be if it's extra water and he isn't
+# near a clean water source." With WASH_MIN+ dirty ones and nothing in view:
+#   a known clean source within WASH_RADIUS -> go there, wash at it (op
+#   wash_rags x,y: the sink's Wash menu, up to 50 a command, WASH_ROUNDS);
+#   none near -> only carried water above WASH_KEEP_L litres (op wash_rags
+#   without x,y: CleanBandage, 0.5 L a rag).
+WASH_MIN, WASH_RADIUS, WASH_ROUNDS, WASH_KEEP_L = 3, 25, 3, 1.0
+WASH_UNITS = 4               # ISWashClothing.GetRequiredWater for a rag
+
+
+def dirty_rags(ctx):
+    return sum(i.get("n", 1) for i in ctx.state.get("inventory", []) if i.get("bandage") and i.get("dirty"))
+
+
+def carried_water(ctx):
+    return sum(i.get("water", 0.0) for i in ctx.state.get("inventory", []))
+
+
+def wash(ctx):
+    if dirty_rags(ctx) < WASH_MIN or ctx.state["vision"].get("zombies"):
+        return False
+    # a source that can wash at least one (4 units a rag): not a near-dry fixture
+    src = ctx.world.nearest_water(ctx.state, radius=WASH_RADIUS, min_litres=WASH_UNITS - 0.01)
+    if src:
+        there = yield from approach(ctx, src["x"], src["y"], src["z"], within=INTENT_LEG)
+        if not there:
+            return False
+        washed = False
+        for _ in range(WASH_ROUNDS):
+            if dirty_rags(ctx) == 0 or ctx.state["vision"].get("zombies"):
+                break
+            res = yield [{"op": "wash_rags", "x": src["x"], "y": src["y"], "z": src["z"], "max": 50}]
+            ctx.log("wash", at="sink", status=res and res[0].get("status"), reason=reason(res), dirty_left=dirty_rags(ctx))
+            if not ok(res):
+                if reason(res).startswith("source_low"):
+                    # the memory said more than the sink has: correct it
+                    w = ctx.world.water.get("%d,%d,%d" % (src["x"], src["y"], src["z"]))
+                    if w:
+                        w["litres"] = 0.0
+                break
+            washed = True
+        return washed
+    # no clean water near: spare carried water only (some kept for drinking)
+    if carried_water(ctx) - WASH_KEEP_L >= 0.5:
+        res = yield [{"op": "wash_rags", "max": 10, "keep": WASH_KEEP_L}]
+        ctx.log("wash", at="bottle", status=res and res[0].get("status"), reason=reason(res), dirty_left=dirty_rags(ctx))
+        return ok(res)
+    return False
+
+
+def loot_building(ctx):
+    got = yield from fetch_weapon(ctx)
+    got = (yield from loot(ctx, LOOT_TAGS)) or got
+    yield from arm(ctx)                 # a weapon just looted goes in hand
+    # bandages BEFORE the next fight: ripping takes time a bleeding,
+    # chased Tom does not have (soak 4 life 2)
+    if bandage_count(ctx) == 0 and not ctx.state["vision"].get("zombies"):
+        yield from make_bandages(ctx)
+    yield from wash(ctx)                # dirty rags into clean ones at a nearby sink
+    return got
+
+
+FAR_WATER = 2000.0            # tiles: any remembered clean source beats dying of thirst
+
+
+def find_water(ctx):
+    if any(i.get("water", 0) > 0 for i in ctx.state.get("inventory", [])):
+        res = yield [{"op": "drink"}]
+        return ok(res)
+    # live run 3: 24 failed find_water routines -- the world has taps; use them
+    src = ctx.world.nearest_water(ctx.state)          # the held water target first
+    if not src:
+        # 3-hour check (20261202_004932): drank in town, explored 400+ tiles
+        # east for food; nothing within 40, 125 failed routines, died of
+        # thirst with ~30 clean sources remembered. Head back to the nearest.
+        src = ctx.world.nearest_water(ctx.state, radius=FAR_WATER)
+        if src:
+            ctx.log("far_water", x=src["x"], y=src["y"],
+                    dist=round(math.hypot(src["x"] - me(ctx)["x"], src["y"] - me(ctx)["y"]), 1))
+    if src:
+        cleared = yield from clear_single(ctx)          # Issue 5: one about -> deal with it first
+        if cleared in ("joined", "hurt"):
+            return False
+        d0 = math.hypot(src["x"] - me(ctx)["x"], src["y"] - me(ctx)["y"])
+        there = yield from approach(ctx, src["x"], src["y"], src["z"])
+        if not there and math.hypot(src["x"] - me(ctx)["x"], src["y"] - me(ctx)["y"]) <= d0 - INTENT_LEG:
+            return False        # still on the way to a far source: no block, next routine walks on
+        res = (yield [{"op": "drink", "x": src["x"], "y": src["y"], "z": src["z"]}]) if there else None
+        if ok(res):
+            ctx.world.clear_intent("water")
+            # top up a carried container while here (fails harmlessly if none)
+            yield [{"op": "fill_water", "x": src["x"], "y": src["y"], "z": src["z"]}]
+            yield from wash(ctx)            # at the sink anyway: wash dirty rags
+            return True
+        ctx.world.clear_intent("water")
+        ctx.world.block(src["x"], src["y"])
+    # unarmed sprint u1: life 1 searched 26 containers for food over 13 min
+    # with a Food-only filter -- unarmed all along. take_tags drops the weapon
+    # tags once Tom has one, so this costs nothing when armed.
+    return (yield from loot(ctx, ["Water", "Food", "Weapon", "Makeshift"]))
+
+
+def find_food(ctx):
+    food = first_item(ctx, lambda i: i.get("food"))
+    if food and ctx.state["self"].get("stats", {}).get("hunger", 0) > 0.1:
+        res = yield [{"op": "eat", "item": food["id"]}]
+        return ok(res)
+    return (yield from loot(ctx, ["Food", "Weapon", "Makeshift"]))   # see find_water
+
+
+def make_bandages(ctx):
+    """No bandage carried: rip carried cloth; with none, take down curtains
+    from a window in view first (a Sheet rips into 10)."""
+    if bandage_count(ctx) > 0:
+        return True
+    if rag_count(ctx) == 0:
+        win = nearest_curtain(ctx)
+        if not win:
+            # bleeding with nothing to bandage: take a worn shirt off and rip it
+            # (live: fresh spawns bled out at ~2 health/s; clothing also guards
+            # against bites, so only when actually bleeding)
+            if not any(b.get("bleeding") and not b.get("bandaged") for b in ctx.state["self"].get("body", [])):
+                return False
+            res = yield [{"op": "strip"}]
+            ctx.log("strip", status=res and res[0].get("status"), reason=reason(res))
+            if not ok(res):
+                return False
+            res = yield [{"op": "rip"}]
+            ctx.log("rip", status=res and res[0].get("status"), reason=reason(res))
+            return ok(res)
+        res = yield [{"op": "take_curtain", "x": win["x"], "y": win["y"], "z": win["z"]}]
+        ctx.log("take_curtain", window=win, status=res and res[0].get("status"), reason=reason(res))
+        if not ok(res):
+            ctx.world.block(win["x"], win["y"])
+            return False
+    res = yield [{"op": "rip"}]
+    ctx.log("rip", status=res and res[0].get("status"), reason=reason(res))
+    return ok(res)
+
+
+def nearest_curtain(ctx, within=15):
+    m = me(ctx)
+    best, bd = None, within
+    for e in ctx.state["vision"].get("exits", []):
+        if e.get("type") != "window" or not e.get("curtains") or ctx.world.is_blocked(e["x"], e["y"], within=0):
+            continue
+        d = math.hypot(e["x"] - m["x"], e["y"] - m["y"])
+        if d <= bd:
+            best, bd = e, d
+    return best
+
+
+def unbandaged_wound(ctx):
+    return any(not b.get("bandaged") and (b.get("bleeding") or b.get("bitten") or b.get("scratched")
+                                          or b.get("deep_wound")) for b in ctx.state["self"].get("body", []))
+
+
+def heal_self(ctx):
+    """Bandage open wounds, then swap dirty bandages for clean ones (user:
+    healing is slowed with dirty rags -- keep worn rags clean)."""
+    done = False
+    if unbandaged_wound(ctx):
+        if bandage_count(ctx) == 0:
+            made = yield from make_bandages(ctx)
+            bleeding = any(b.get("bleeding") and not b.get("bandaged") for b in ctx.state["self"].get("body", []))
+            if not made and not (bleeding and any(i.get("bandage") for i in ctx.state.get("inventory", []))):
+                return False                   # (a dirty one still stops a bleed)
+        res = yield [{"op": "bandage"}]
+        done = ok(res)
+    for _ in range(4):
+        if not dirty_bandaged(ctx):
+            break
+        if bandage_count(ctx) == 0:
+            made = yield from make_bandages(ctx)
+            if not made:
+                break
+        res = yield [{"op": "bandage", "replace": True}]
+        ctx.log("bandage_swap", status=res and res[0].get("status"), reason=reason(res))
+        if not ok(res):
+            break
+        done = True
+    return done
+
+
+# REST (see utility.REST_EN): bandage first (the time is used to heal), then sit
+# (x5 endurance regained, javap 42.22.2) where nothing is within REST_CLEAR, and
+# get up at moodle REST_DONE_EN. One coming: T0 stands him up (SIT_ALERT) and the
+# routine ends; any walk also gets him up first (ZBB_Ops walkWith).
+REST_CLEAR = 15
+REST_DONE_EN = 0
+REST_POLLS = 240             # ~1 s each
+REST_MOVE, REST_MOVES = 12, 3
+REST_HP_DONE = 60            # hurt: sit until this health (bandaged wounds heal while sitting)  # not clear: walk this far away from them, up to this many legs
+
+
+def _rest_clear(ctx):
+    v = ctx.state["vision"]
+    return (not any(z["dist"] <= REST_CLEAR for z in v.get("zombies", []))
+            and not any(z["dist"] <= REST_CLEAR for z in v.get("far", [])))
+
+
+def rest(ctx):
+    if unbandaged_wound(ctx) or dirty_bandaged(ctx):
+        yield from heal_self(ctx)
+    # A SAFE PLACE (c10 s1: 'not_clear' 3 times at health 13): walk away from
+    # the known ones (window and far), routed, a leg at a time
+    for _ in range(REST_MOVES):
+        if _rest_clear(ctx):
+            break
+        m = me(ctx)
+        v = ctx.state["vision"]
+        zs = [z for z in v.get("zombies", []) + v.get("far", []) if z["dist"] <= 30]
+        ax = sum((m["x"] - z["x"]) / max(z["dist"], 0.5) ** 2 for z in zs)
+        ay = sum((m["y"] - z["y"]) / max(z["dist"], 0.5) ** 2 for z in zs)
+        n = math.hypot(ax, ay)
+        if n < 1e-6:
+            break
+        ctx.log("rest_move", n=len(zs), nearest=round(min(z["dist"] for z in zs), 1))
+        res = yield [{"op": "walk_to", "x": int(m["x"] + ax / n * REST_MOVE),
+                      "y": int(m["y"] + ay / n * REST_MOVE), "z": int(m["z"])}]
+        if not ok(res):
+            break
+    if not _rest_clear(ctx):
+        ctx.log("rest_end", outcome="not_clear", endur=me(ctx).get("moodles", {}).get("ENDURANCE", 0))
+        return False
+    en0 = me(ctx).get("moodles", {}).get("ENDURANCE", 0)
+    yield [{"op": "sit"}]
+    t0, out = time.time(), "timeout"
+    try:
+        for _ in range(REST_POLLS):
+            yield [{"op": "idle", "seconds": 1}]
+            if not _rest_clear(ctx):
+                out = "interrupted"
+                break
+            if (me(ctx).get("moodles", {}).get("ENDURANCE", 0) <= REST_DONE_EN
+                    and me(ctx).get("health", 100) >= REST_HP_DONE):
+                out = "rested"
+                break
+    except GeneratorExit:
+        out = "aborted"
+        raise
+    finally:
+        ctx.log("rest_end", outcome=out, endur0=en0, endur=me(ctx).get("moodles", {}).get("ENDURANCE", 0),
+                s=round(time.time() - t0), hp=round(me(ctx).get("health", 0)))
+    yield [{"op": "stand"}]
+    return out == "rested"
+
+
+def flee_area(ctx):
+    ctx.world.last_flee = time.time()
+    # regression scenario #9: overencumbered while fleeing -> drop junk first
+    # (Heavy Load slows him; one drop command is quicker than being caught)
+    c, cmax = carry(ctx)
+    if c > cmax:
+        yield from relieve(ctx)
+    m = me(ctx)
+    zs = ctx.state["vision"].get("zombies", [])
+    ax = sum((m["x"] - z["x"]) / max(z["dist"], 0.5) for z in zs)
+    ay = sum((m["y"] - z["y"]) / max(z["dist"], 0.5) for z in zs)
+    nz = ctx.state["vision"].get("nearest_zombie")
+    if not zs and nz:
+        ax, ay = m["x"] - nz["x"], m["y"] - nz["y"]
+    ch = getattr(ctx.world, "chase", None)
+    if not zs and ch:
+        # out of sight: away from where the chaser was last seen (scenario #12)
+        ax, ay = m["x"] - ch["x"], m["y"] - ch["y"]
+    n = math.hypot(ax, ay) or 1.0
+    # FLEE TOWARD THE GOAL (sprint s4, gate #17 FAIL 13.3 switches/in-game h:
+    # find_water <-> flee_area every ~10 s for 15 min, loot <-> flee for 7).
+    # Each flee ran straight away -- away from the water too -- and the next
+    # routine walked back into them. The user: "plan my route and zig zag around
+    # the largest parties". Of the headings that still lead away (up to 1.2 rad
+    # off), the one nearest the held target (water, container, explore) first.
+    goal, gkind = None, None
+    for kind in ("water", "container", "explore"):
+        it = ctx.world.intent(kind, ctx.state)
+        if it:
+            gx, gy = it["x"] - m["x"], it["y"] - m["y"]
+            gn = math.hypot(gx, gy)
+            if gn > 3:
+                goal, gkind = (gx / gn, gy / gn), kind
+                break
+    heads = []
+    for i, turn in enumerate((0, 0.6, -0.6, 1.2, -1.2)):
+        c, s = math.cos(turn), math.sin(turn)
+        dx, dy = (ax * c - ay * s) / n, (ax * s + ay * c) / n
+        # Issue 4 (sprint s1: fled straight into a horde ahead): headings
+        # clear of remembered parties first (out to 30 tiles), in turn order;
+        # the zombies in view now are what is being fled, so not counted
+        vis = {str(z.get("id")) for z in zs}
+        th = sum(ctx.world.zweight(o) for k, o in ctx.world.zombies.items()
+                 if k not in vis and o["z"] == int(m["z"])
+                 and _seg_dist(o, m["x"], m["y"], m["x"] + dx * 30, m["y"] + dy * 30) <= ZMAP_PASS)
+        toward = -round(dx * goal[0] + dy * goal[1], 2) if goal else 0
+        heads.append((th >= ZMAP_GROUP, th if th >= ZMAP_GROUP else 0, toward, i, dx, dy))
+    heads.sort()
+    if heads[0][3] != 0:
+        if heads[0][0] or any(h[0] for h in heads):
+            ctx.log("zmap_flee_turn", order=[h[3] for h in heads], threats=[round(h[1], 1) for h in heads])
+        if goal:
+            ctx.log("flee_toward", goal=gkind, turn=heads[0][3], dot=-heads[0][2])
+    for _, _, _, _, dx, dy in heads:
+        res = yield [{"op": "run_to", "x": int(m["x"] + dx * 15), "y": int(m["y"] + dy * 15), "z": int(m["z"])}]
+        if ok(res):
+            return True
+    return False
+
+
+def arm(ctx):
+    """Hold a carried weapon (live run 2: 30 bare-hand 'attacks' while a
+    weapon sat in the bag; the reflex layer only arms Tom when the agent is
+    idle, and the agent never was)."""
+    if ctx.state["self"].get("equipped", {}).get("primary"):
+        return True
+    w = first_item(ctx, lambda i: i.get("weapon")) or first_item(ctx, lambda i: i.get("makeshift"))
+    if not w:
+        return False
+    res = yield [{"op": "equip", "item": w["id"], "slot": "primary"}]
+    return ok(res)
+
+
+# BAIT AND DISPATCH (user, Issue 5, 2026-12-03: "in small groups baiting one
+# zombie to chase Tom, so Tom can dispatch it in a secure location is pretty
+# safe"). fight_zombies used to walk up to the nearest zombie -- into its group.
+# Now: a zombie with no other (seen, or on the zombie map) within BAIT_ISOLATE
+# is drawn -- Tom closes to BAIT_AGGRO until it turns to him -- back to an
+# ANCHOR with nothing else within BAIT_ANCHOR_CLEAR, Tom facing it, and fought
+# there one on one (T0 shoves and stomps it once it is within reach). A second
+# zombie joining (aware, within BAIT_JOIN_R) ends it: that is the flee's job.
+BAIT_ISOLATE = 6
+BAIT_AGGRO = 7
+BAIT_ANCHOR_CLEAR = 10
+BAIT_ANCHOR_STEP = 8
+BAIT_JOIN_R = 10
+BAIT_PAIR = 2                 # "one or two": a bait ends 'joined' only at BAIT_PAIR others coming
+APPROACH_TO = 9               # fight_zombies: walk to this far from a far one (inside the 10 window)
+APPROACH_LEG = 8
+# INCH (user, 2026-12-04: "For packs Tom needs to inch up towards them so walking
+# shorter distance than normal pathfinding"): toward a pack, walk_to with
+# inch = INCH -- the fence-routed way, cut short (ZBB_Cmd inchPath) -- and look
+# again after each; a bait stops inching once one turns to him.
+INCH = 2.5
+INCH_MAX = 14
+BAIT_WAIT_POLLS = 15          # ~1 s each (face + idle): then give up waiting
+BAIT_ENGAGE = 4.0             # = ZBB_Ops.ENGAGE_RANGE: attack accepts it and waits
+BAIT_STALL, BAIT_STALL_POLLS, BAIT_REDRAW = 1.0, 4, 6   # see bait: a stalled bait is drawn again
+BAIT_GO_AFTER = 2             # baits of one target that never came to reach: then go to it
+
+
+def _zone(ctx, zid):
+    """Zombie zid in the window (10), else on the far list (10-40). Crowd loop c8 s2
+    (20261204_172158_s2): the anchor step put an aware bait 8 off past the window
+    edge and the window-only look called it 'lost' -- 13 of 15 baits."""
+    v = ctx.state["vision"]
+    return (next((z for z in v.get("zombies", []) if z.get("id") == zid), None)
+            or next((z for z in v.get("far", []) if z.get("id") == zid), None))
+
+
+def _others_near(ctx, x, y, r, skip):
+    """Zombies (seen now, or remembered and not in view) within r of (x, y), but `skip`."""
+    m = me(ctx)
+    zs = ctx.state["vision"].get("zombies", [])
+    vis = {str(z.get("id")) for z in zs}
+    n = sum(1 for z in zs if z.get("id") != skip and math.hypot(z["x"] - x, z["y"] - y) <= r)
+    n += sum(1 for k, o in ctx.world.zombies.items()
+             if k not in vis and k != str(skip) and o["z"] == int(m.get("z", 0))
+             and math.hypot(o["x"] - x, o["y"] - y) <= r and ctx.world.zweight(o) >= 0.5)
+    return n
+
+
+def pick_bait(ctx, zs):
+    """The zombie to draw off. CROWD LOOP (user, 2026-12-04: "clear a pack of 5
+    to 9 zombies by drawing one or two away"): the fewest others within
+    BAIT_ISOLATE first (0, then BAIT_PAIR - 1), one already coming (aware)
+    first, then the nearest. A pack with none so loose: its nearest one -- the
+    draw only closes to BAIT_AGGRO, so the edge of the pack turns, not all of it."""
+    c = [z for z in zs if not z.get("prone")]
+    if not c:
+        return None
+    near = {id(z): _others_near(ctx, z["x"], z["y"], BAIT_ISOLATE, z.get("id")) for z in c}
+    loose = [z for z in c if near[id(z)] <= BAIT_PAIR - 1]
+    if loose:
+        return min(loose, key=lambda z: (near[id(z)], not z.get("aware"), z["dist"]))
+    return min(c, key=lambda z: z["dist"])
+
+
+def bait_anchor(ctx, z):
+    """Where to fight it: here if nothing but the bait is within
+    BAIT_ANCHOR_CLEAR, else BAIT_ANCHOR_STEP tiles away from the others."""
+    m = me(ctx)
+    if _others_near(ctx, m["x"], m["y"], BAIT_ANCHOR_CLEAR, z.get("id")) == 0:
+        return m["x"], m["y"], "here"
+    zs = [o for o in ctx.state["vision"].get("zombies", []) if o.get("id") != z.get("id")]
+    ax = sum((m["x"] - o["x"]) / max(o["dist"], 0.5) for o in zs)
+    ay = sum((m["y"] - o["y"]) / max(o["dist"], 0.5) for o in zs)
+    n = math.hypot(ax, ay)
+    if n < 1e-6:                                   # only remembered ones: away from the bait
+        ax, ay = m["x"] - z["x"], m["y"] - z["y"]
+        n = math.hypot(ax, ay) or 1.0
+    return m["x"] + ax / n * BAIT_ANCHOR_STEP, m["y"] + ay / n * BAIT_ANCHOR_STEP, "moved"
+
+
+def bait(ctx, z):
+    """Draw zombie z to an anchor and fight it there. Returns the outcome."""
+    zid = z.get("id")
+    m = me(ctx)
+    zz = int(m["z"])
+    # GO TO IT (c8 s2: one aware 8 off never came -- a fence between -- and was
+    # baited 11 times in 4 min). After BAIT_GO_AFTER baits of it that never
+    # brought it to reach, and it loose: walk to it (routed round the fence) and
+    # take it there; no anchor.
+    fails = getattr(ctx, "bait_fail", None)
+    if fails is None:
+        fails = ctx.bait_fail = {}
+    go = (fails.get(zid, 0) >= BAIT_GO_AFTER
+          and _others_near(ctx, z["x"], z["y"], BAIT_ISOLATE, zid) <= BAIT_PAIR - 1)
+    if go:
+        ax, ay, how = m["x"], m["y"], "go"
+    else:
+        ax, ay, how = bait_anchor(ctx, z)
+    ctx.log("bait", target=zid, dist=round(z["dist"], 1), aware=bool(z.get("aware")), anchor=how,
+            anchor_xy=[int(ax), int(ay)], fails=fails.get(zid, 0))
+    out, closest = "timeout", z["dist"]
+    # 1. draw it: inch toward it (see INCH) until it -- or any other -- turns to
+    # him, or it is within BAIT_AGGRO
+    if go:
+        pass
+    elif not z.get("aware") and z["dist"] > BAIT_AGGRO:
+        for _ in range(INCH_MAX):
+            cur = _zone(ctx, zid)
+            if not cur or cur.get("aware") or cur["dist"] <= BAIT_AGGRO:
+                break
+            if any(o.get("aware") for o in ctx.state["vision"].get("zombies", []) if o.get("id") != zid):
+                break
+            yield [{"op": "walk_to", "x": int(cur["x"]), "y": int(cur["y"]), "z": zz, "inch": INCH}]
+    # 2. back to the anchor, facing it (never turn his back on it)
+    m = me(ctx)
+    if not go and math.hypot(ax - m["x"], ay - m["y"]) > 2:
+        yield [{"op": "step_to", "x": int(ax), "y": int(ay), "z": zz, "face": int(zid)}]
+    # 3. wait for it there; take it when within reach. Sprint s5: 'aware' ones
+    # 10-12 off stood still or drifted out of view (2 lost, 1 timeout): one
+    # that has not closed BAIT_STALL tiles in BAIT_STALL_POLLS polls is drawn
+    # again (once). A bait cut off (a flee took over) is logged 'aborted'.
+    stall_d, stall_n, redrawn = z["dist"], 0, False
+    try:
+        for _ in range(BAIT_WAIT_POLLS):
+            cur = _zone(ctx, zid)
+            if not cur:
+                out = "gone_close" if closest <= BAIT_ENGAGE else "lost"
+                break
+            closest = min(closest, cur["dist"])
+            if cur["dist"] < stall_d - BAIT_STALL:
+                stall_d, stall_n = cur["dist"], 0
+            else:
+                stall_n += 1
+            if go and cur["dist"] > BAIT_ENGAGE and not cur.get("prone"):
+                yield [{"op": "walk_to", "x": int(cur["x"]), "y": int(cur["y"]), "z": zz}]
+                continue
+            if stall_n >= BAIT_STALL_POLLS and not redrawn and cur["dist"] > BAIT_AGGRO:
+                redrawn, stall_n = True, 0
+                m = me(ctx)
+                k = (cur["dist"] - BAIT_REDRAW) / max(cur["dist"], 0.1)
+                ctx.log("bait_redraw", target=zid, dist=round(cur["dist"], 1))
+                yield [{"op": "walk_to", "x": int(m["x"] + (cur["x"] - m["x"]) * k),
+                        "y": int(m["y"] + (cur["y"] - m["y"]) * k), "z": zz}]
+                m = me(ctx)
+                if math.hypot(ax - m["x"], ay - m["y"]) > 2:
+                    yield [{"op": "step_to", "x": int(ax), "y": int(ay), "z": zz, "face": int(zid)}]
+                continue
+            joined = [o for o in ctx.state["vision"].get("zombies", [])
+                      if o.get("id") != zid and o.get("aware") and o["dist"] <= BAIT_JOIN_R]
+            if len(joined) >= BAIT_PAIR:
+                out = "joined"
+                break
+            if me(ctx)["health"] < 50:
+                out = "hurt"
+                break
+            if cur.get("prone") and cur["dist"] <= BAIT_ENGAGE:
+                yield [{"op": "stomp", "target": int(zid)}]
+            elif cur["dist"] <= BAIT_ENGAGE:
+                yield [{"op": "attack", "target": int(zid)}]
+            else:
+                yield [{"op": "face", "x": int(cur["x"]), "y": int(cur["y"])}, {"op": "idle", "seconds": 1}]
+    except GeneratorExit:
+        out = "aborted"
+        raise
+    finally:
+        if out in ("lost", "timeout") and closest > BAIT_ENGAGE:
+            fails[zid] = fails.get(zid, 0) + 1
+        elif out != "aborted":
+            fails.pop(zid, None)
+        ctx.log("bait_end", target=zid, outcome=out, closest=round(closest, 1), redrawn=redrawn, go=go)
+    return out
+
+
+CLEAR_R = 12                  # tiles: "about" for clear_single
+CLEAR_HP = 80
+CLEAR_WITHIN30 = 3
+
+
+def clear_single(ctx):
+    """Issue 5, "clear zombies from areas": before a task (a search, a walk
+    to water), ONE reachable zombie about, alone, and Tom well -> bait and
+    dispatch it first, armed or not (sprints s3/s4: unarmed all run, weapon-
+    first looting outscored every fight, and no bait ever ran). Returns the
+    outcome, or None when there was nothing to clear."""
+    zs = [z for z in ctx.state["vision"].get("zombies", []) if z.get("reach", True) and z["dist"] <= CLEAR_R]
+    if len(zs) != 1 or me(ctx)["health"] < CLEAR_HP:
+        return None
+    # sprint s5: 11 of 18 baits were cut off by a flee from the crowd 10-30 off
+    if ctx.state["vision"].get("zombies_within_30", 0) > CLEAR_WITHIN30:
+        return None
+    b = pick_bait(ctx, zs)
+    if not b:
+        return None
+    yield from arm(ctx)
+    out = yield from bait(ctx, b)
+    return out
+
+
+HUNT_STEPS = 20
+HUNT_STOP = 2.0               # walk to this far short of it; T0 takes over within CLOSE (3)
+HUNT_R = 30                   # remembered ones (world.zombies) this close are hunted too
+# baseline (8 unarmed sprints 20261203_165905): endurance ran to moodle 3-4 in 6 of
+# 8 and every blow then did x0.1 / x0.05. At HUNT_REST_EN or more, stand still
+# (it comes back standing) instead of walking to one further than HUNT_REST_NEAR.
+HUNT_REST_EN, HUNT_REST_NEAR, HUNT_REST_S = 2, 3.0, 3
+
+
+def hunt(ctx):
+    """KILL FOCUS (see utility.focus): go to the nearest zombie and fight it,
+    armed or not. A WALK, never a run: endurance scales every blow (ENDURANCE
+    moodle 1-4 = damage x0.5 / 0.2 / 0.1 / 0.05, CombatManager.getHitDamage)."""
+    for _ in range(HUNT_STEPS):
+        m = me(ctx)
+        if m["health"] < 25:
+            return False
+        zz = int(m.get("z", 0))
+        zs = [z for z in ctx.state["vision"].get("zombies", []) if z.get("reach", True)]
+        if zs:
+            z = min(zs, key=lambda z: z["dist"])
+            tx, ty, d, zid, prone = z["x"], z["y"], z["dist"], z.get("id"), z.get("prone")
+        else:
+            mem = [o for o in ctx.world.zombies.values() if o["z"] == zz and ctx.world.zweight(o) >= 0.5
+                   and math.hypot(o["x"] - m["x"], o["y"] - m["y"]) <= HUNT_R]
+            if not mem:
+                return True
+            o = min(mem, key=lambda o: math.hypot(o["x"] - m["x"], o["y"] - m["y"]))
+            tx, ty, zid, prone = o["x"], o["y"], None, False
+            d = math.hypot(tx - m["x"], ty - m["y"])
+        if (m.get("moodles") or {}).get("ENDURANCE", 0) >= HUNT_REST_EN and d > HUNT_REST_NEAR:
+            yield [{"op": "idle", "seconds": HUNT_REST_S}]
+            continue
+        if d > HUNT_STOP + 0.5 or zid is None:
+            k = max(0.0, d - HUNT_STOP) / max(d, 0.1)
+            res = yield [{"op": "walk_to", "x": int(m["x"] + (tx - m["x"]) * k),
+                          "y": int(m["y"] + (ty - m["y"]) * k), "z": zz}]
+            if zid is None and not ok(res):
+                return False
+            continue
+        op = "stomp" if prone else "attack"
+        cmd = {"op": op, "target": int(zid)}
+        if prone:
+            cmd["waist"] = True         # ZBB_Ops WAIST STANCE (user idea) + SETTLED FIRST
+        res = yield [cmd]
+        if not ok(res) and ("no_target" in reason(res) or "no_downed_target" in reason(res)):
+            continue
+    return True
+
+
+STRING_R = 15               # string_out: aware ones this close count
+STRING_N = 3                # a clump: the nearest and STRING_N - 1 others within BAIT_ISOLATE of it
+STRING_LEG, STRING_LEGS = 20, 4
+STRING_EN = 2               # endurance moodle this or more: no string-out (walk legs still cost)
+
+
+def _chasing(ctx):
+    v = ctx.state["vision"]
+    m = me(ctx)
+    return [z for z in v.get("zombies", []) + v.get("far", [])
+            if z.get("aware") and not z.get("prone") and z["dist"] <= STRING_R
+            and z.get("z", int(m["z"])) == int(m["z"])]
+
+
+def _clumped(zs):
+    """A chasing clump: the nearest has STRING_N - 1 others within BAIT_ISOLATE."""
+    if len(zs) < STRING_N:
+        return False
+    z = min(zs, key=lambda z: z["dist"])
+    k = sum(1 for o in zs if o is not z and math.hypot(o["x"] - z["x"], o["y"] - z["y"]) <= BAIT_ISOLATE)
+    return k >= STRING_N - 1
+
+
+def string_out(ctx):
+    """Walk (never run) away from a chasing clump, STRING_LEG a leg, until it is
+    no longer one (strung out, or given up). Returns True when it walked."""
+    walked = False
+    for leg in range(STRING_LEGS):
+        m = me(ctx)
+        zs = _chasing(ctx)
+        if not _clumped(zs) or (m.get("moodles") or {}).get("ENDURANCE", 0) >= STRING_EN or m["health"] < 50:
+            break
+        cx = sum(z["x"] for z in zs) / len(zs)
+        cy = sum(z["y"] for z in zs) / len(zs)
+        a = math.atan2(m["y"] - cy, m["x"] - cx)
+        ctx.log("string_out", leg=leg, n=len(zs), nearest=round(min(z["dist"] for z in zs), 1))
+        res = None
+        for da in (0, 0.6, -0.6, 1.2, -1.2):
+            res = yield [{"op": "walk_to", "x": int(m["x"] + math.cos(a + da) * STRING_LEG),
+                          "y": int(m["y"] + math.sin(a + da) * STRING_LEG), "z": int(m["z"])}]
+            if ok(res) or "reflex" in reason(res):
+                break
+        walked = True
+        if not ok(res):
+            break
+    if walked:
+        zs = _chasing(ctx)
+        ctx.log("string_out_end", n=len(zs), clumped=_clumped(zs))
+    return walked
+
+
+PREP_CALM = 12               # bandage prep only with none within this (window)
+APPROACH_FAILS = 3          # inched walks failing in a row: then one full walk (see fight_zombies)
+FIGHT_IDLE_S = 30            # nothing the fight can act on: it scores 0 this long (utility "fight_idle")
+
+
+def fight_idle(ctx, why, **kw):
+    ctx.world.fight_idle_until = time.time() + FIGHT_IDLE_S
+    ctx.log("fight_idle", why=why, **kw)
+
+
+def fight_zombies(ctx):
+    yield from arm(ctx)
+    if KILL_FOCUS:
+        return (yield from hunt(ctx))
+    # BANDAGES BEFORE THE PACK (crowd loop c5 s1, 20261204_114909_s1: two on him at
+    # 7 min, nothing carried to bandage, the rip waited for 13 clear with two
+    # chasing -- 65 -> 0 in 50 s). Calm, none carried, no rag: take a curtain in
+    # view and rip it (make_bandages; worn clothes stay on, they guard bites).
+    if (bandage_count(ctx) == 0 and rag_count(ctx) == 0 and nearest_curtain(ctx)
+            and not any(z["dist"] <= PREP_CALM for z in ctx.state["vision"].get("zombies", []))):
+        ctx.log("prep_bandages")
+        made = yield from make_bandages(ctx)
+        ctx.log("prep_bandages_end", ok=bool(made), n=bandage_count(ctx))
+    for _ in range(5):
+        zs = [z for z in ctx.state["vision"].get("zombies", [])
+              if z["dist"] <= 10 and z.get("reach", True)]
+        if me(ctx)["health"] < 50:
+            return True
+        # STRING OUT (user, 2026-12-05: "When a pack chases ... he just needs to
+        # move far enough out they give up. Now they are strung out"). c16 s1
+        # (20261205_014138_s1): a pack of 8, 4 chasing in a clump; 170 s of horde
+        # flee -> bait / approach the clump -> horde flee, no kill. A chasing clump:
+        # walk away in long legs until the lead is one or two with a gap behind.
+        if (yield from string_out(ctx)):
+            continue
+        if not zs:
+            # CROWD LOOP c1 (20261204_105134_s1): the pack 10-30 off scored the
+            # fight, the window (10) held no one, the routine ended at once and
+            # was picked again ~60 times while Tom stood still. Walk toward one
+            # the client knows of (vision.far), a loose one first, until it is
+            # in the window; the bait takes it from there.
+            m = me(ctx)
+            far = [z for z in ctx.state["vision"].get("far", []) if z.get("z", int(m["z"])) == int(m["z"])]
+            # c9 s1: one in the window but not reachable (a wall, a closed door): walk
+            # toward it, routed (the path finds the way round), cut short (inch)
+            hid = [z for z in ctx.state["vision"].get("zombies", []) if not z.get("reach", True) and z["dist"] <= 10]
+            if not far and hid:
+                h = min(hid, key=lambda z: z["dist"])
+                ctx.log("approach", target=h.get("id"), dist=round(h["dist"], 1), hidden=True)
+                res = yield [{"op": "walk_to", "x": int(h["x"]), "y": int(h["y"]), "z": int(m["z"]), "inch": INCH}]
+                if not ok(res):
+                    fight_idle(ctx, "hidden_no_path", target=h.get("id"), reason=reason(res))
+                    return False
+                continue
+            if not far:
+                fight_idle(ctx, "none_to_act_on", within30=ctx.state["vision"].get("zombies_within_30"))
+                return True
+            def crowd(z):
+                return sum(1 for o in far if o is not z and math.hypot(o["x"] - z["x"], o["y"] - z["y"]) <= BAIT_ISOLATE)
+            t = min(far, key=lambda z: (crowd(z) >= BAIT_PAIR, z["dist"]))
+            # one just past the window edge (10-11): a short leg brings it in view
+            step = max(INCH, min(APPROACH_LEG, t["dist"] - APPROACH_TO))
+            # a pack (crowd >= BAIT_PAIR): inch; a loose one: a full leg. Either way to
+            # its square, routed round fences, cut short (inch)
+            leg = INCH if crowd(t) >= BAIT_PAIR else step
+            # c11 s2 (20261204_185443_s2): every inch "stopped" on its first tick,
+            # ~70 re-issues in a minute on one tile. After APPROACH_FAILS in a row:
+            # one full routed walk (no inch); that failing too, the fight is idle.
+            nf = getattr(ctx, "approach_fails", 0)
+            full = nf >= APPROACH_FAILS
+            ctx.log("approach", target=t.get("id"), dist=round(t["dist"], 1), crowd=crowd(t), n=len(far),
+                    leg=None if full else leg, fails=nf)
+            cmd = {"op": "walk_to", "x": int(t["x"]), "y": int(t["y"]), "z": int(m["z"])}
+            if not full:
+                cmd["inch"] = round(leg, 1)
+            res = yield [cmd]
+            if ok(res):
+                ctx.approach_fails = 0
+            elif full:
+                ctx.approach_fails = 0
+                fight_idle(ctx, "approach_blocked", target=t.get("id"), reason=reason(res))
+                return False
+            else:
+                ctx.approach_fails = nf + 1
+            continue
+        z = min(zs, key=lambda z: z["dist"])
+        if z["dist"] > BAIT_ENGAGE:
+            # Issue 5: draw one off to a clear spot, never walk into a group
+            b = pick_bait(ctx, zs)
+            if b:
+                out = yield from bait(ctx, b)
+                if out in ("joined", "hurt"):
+                    return False
+                continue
+            # all bunched: back off, facing them, so the chase strings them out
+            m = me(ctx)
+            ax, ay = m["x"] - z["x"], m["y"] - z["y"]
+            n = math.hypot(ax, ay) or 1.0
+            ctx.log("bait_none", n=len(zs), nearest=round(z["dist"], 1))
+            yield [{"op": "step_to", "x": int(m["x"] + ax / n * 6), "y": int(m["y"] + ay / n * 6),
+                    "z": int(m["z"]), "face": int(z["id"])}]
+            continue
+        # a downed zombie: finish it (stomp / ground hit) before it gets up
+        op = "stomp" if z.get("prone") else "attack"
+        res = yield [{"op": op, "target": int(z["id"])}]
+        if not ok(res) and ("no_target" in reason(res) or "no_downed_target" in reason(res)):
+            return True
+    return True
+
+
+def farm(ctx):
+    seed = first_item(ctx, lambda i: i["id"].endswith("Seed"))
+    plants = ctx.state["vision"].get("plants", [])
+    ripe = [p for p in plants if p.get("harvest")]
+    if ripe:
+        p = ripe[0]
+        return ok((yield [{"op": "harvest", "x": p["x"], "y": p["y"], "z": p["z"]}]))
+    thirsty = [p for p in plants if p["state"] == "seeded" and (p.get("water") or 0) < 50]
+    if thirsty and any(i.get("water", 0) > 0 for i in ctx.state.get("inventory", [])):
+        p = thirsty[0]
+        return ok((yield [{"op": "water_crop", "x": p["x"], "y": p["y"], "z": p["z"]}]))
+    plows = [p for p in plants if p["state"] == "plow"]
+    if seed and plows:
+        p = plows[0]
+        return ok((yield [{"op": "plant", "seed": seed["id"], "x": p["x"], "y": p["y"], "z": p["z"]}]))
+    if seed:
+        m = me(ctx)
+        for r in (2, 3, 4):
+            for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r)):
+                res = yield [{"op": "till", "x": int(m["x"]) + dx, "y": int(m["y"]) + dy, "z": int(m["z"])}]
+                if ok(res):
+                    return True
+    return False
+
+
+def craft_item(ctx):
+    return False                      # no useful recipe chosen yet (utility is 0)
+
+
+def forage(ctx):
+    return False                      # op not built yet (utility is 0)
+
+
+ROUTINES = {"loot_building": loot_building, "find_water": find_water, "find_food": find_food,
+            "heal_self": heal_self, "flee_area": flee_area, "fight_zombies": fight_zombies, "rest": rest,
+            "farm": farm, "craft_item": craft_item, "forage": forage}
