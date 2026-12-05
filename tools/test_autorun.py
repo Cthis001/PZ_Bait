@@ -69,7 +69,7 @@ def fresh():
 
 def cfg_text(**kw):
     base = {"run_id": "r1", "join": "1", "ledger": "1", "host": "127.0.0.1",
-            "port": "16261", "user": "Clay", "password": "pw", "minutes": "1",
+            "port": "16261", "user": "Tom", "password": "pw", "minutes": "1",
             "expires_ms": str(2_000_000)}
     base.update(kw)
     return "".join(f"{k}={v}\n" for k, v in base.items() if v is not None)
@@ -104,7 +104,7 @@ fe_ticks(lua, S, n=10, step=1000)
 check("exactly one connect", len(S["connects"]) == 1, str(S["connects"]))
 c = S["connects"][0] if S["connects"] else [None] * 11
 check("connect args match ServerConnectPopup's call",
-      c[1:] == ["", "Clay", "pw", "127.0.0.1", "", "16261", "", False, True, 1], str(c))
+      c[1:] == ["", "Tom", "pw", "127.0.0.1", "", "16261", "", False, True, 1], str(c))
 check("status says joining", status(S).get("state") == "joining", str(status(S)))
 
 # live (2 runs stuck at "joining"): the game RELOADS Lua mid-connect, which

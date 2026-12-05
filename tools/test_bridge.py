@@ -243,7 +243,7 @@ _PLAYER = {
     getPerkLevel = function(_, k) return ({ Cooking = 3, Nimble = 1 })[k] or 0 end,
     getPrimaryHandItem = function() return nil end, getSecondaryHandItem = function() return nil end,
     DistTo = function(_, o) local dx, dy = o:getX() - _X, o:getY() - _Y return math.sqrt(dx*dx + dy*dy) end,
-    CanSee = function() return true end, getUsername = function() return "Clay" end,
+    CanSee = function() return true end, getUsername = function() return "Tom" end,
 }
 function getPlayer() return _PLAYER end
 function getOnlinePlayers() return list({ _PLAYER }) end
