@@ -1,8 +1,35 @@
 # Project ZOMBIE — Agent Control Interface for Project Zomboid
 
-**Target:** a lightweight AI agent ("Tom") that plays Project Zomboid Build 42.20 in real time on a private multiplayer server alongside humans, and measurably improves across playthroughs.
+**Target:** a lightweight AI agent ("Tom") that plays Project Zomboid Build 42 (now 42.22.2) in real time on a private multiplayer server alongside humans, and measurably improves across playthroughs.
 
-**Status:** project plan **v2.0**, 2026‑09‑19. Facts verified against the local install or live measurement are marked **[V]**; assumptions are **[A]**; unknowns are flagged **needs verification (NV)**.
+**Status:** project plan **v2.1**, 2026‑12‑05 (v2.0 was 2026‑09‑19). Facts verified against the local install or live measurement are marked **[V]**; assumptions are **[A]**; unknowns are flagged **needs verification (NV)**.
+
+> ### v2.1 status update, 2026‑12‑05: where the plan stands
+>
+> v2.0 was written before any of Phase 0 ran. Since then:
+>
+> - **Phase 0 is closed (M0 passed).** NV1, NV2, NV3, NV4 and NV6 were all answered yes
+>   (V23–V40). NV2, the one that could have changed the project's shape, passed.
+> - **The game is now 42.22.2**, not 42.20.3 (D1 updated). Every engine fact in the bridge
+>   and agent docs was re‑checked against the 42.22.2 jar.
+> - **Scope was trimmed on 2026‑09‑26** (`docs/SCOPE_TRIM_v3.md`): 20 goals → 9, the tuner
+>   searches 9 weights, and the op list is 29 (+ `till`). Where §4 and that file differ,
+>   that file wins.
+> - **Gate 16 is 5 real minutes**, not 5 in‑game minutes (`SCORING_TEMPLATE.md`, revised
+>   2026‑11‑30). Task 4.1 below is corrected.
+> - **Built:** the bridge (2.1–2.5, 2.8; 2.4 at 28 of 30 ops built, 26 proven live), the T0
+>   reflex layer (2.7, judged met in `docs/BRIDGE.md`), the LLM‑free agent (3.1, 3.2, 3.3
+>   routine, 3.4 selector), the run logger (4.1) and the acquisition ledger (4.3). Also the
+>   unattended episode harness (`docs/AUTORUN.md`) and the first 4 of 17 regression
+>   scenarios.
+> - **Not yet measured against their success criteria:** 3.3 (6‑room house trial) and
+>   3.4 (3 in‑game days, 8 of 10 runs). Both gate M3.
+> - **Current work is crowd combat** (clearing packs of 5–9 zombies), which grew out of
+>   the soak‑test deaths. It isn't a v2.0 task; see the GitHub milestone "Crowd combat".
+> - **Live status is tracked on GitHub** (Issues and the Projects board) and in
+>   `docs/AGENT.md`. The task list in §4 now carries a status tag per task:
+>   ✅ done · 🟡 built, success criterion not yet met or not yet measured · ⬜ not started.
+>   Task status lives here; per‑episode results do not.
 
 > ### v2.0 changelog — v1.1's headline latency was wrong, and the scoring is now frozen
 >
@@ -43,7 +70,7 @@
 
 | # | Fact | How verified |
 |---|---|---|
-| V1 | Build 42.20 stable since **2026‑07‑29**, MP included; current ~42.20.3. B41 only via `legacy41`; saves incompatible. | Web, 4 independent sources |
+| V1 | Build 42.20 stable since **2026‑07‑29**, MP included; ~~current ~42.20.3~~ **now 42.22.2** (2026‑12). B41 only via `legacy41`; saves incompatible. | Web, 4 independent sources |
 | V2 | Local install **is Build 42** — `media/lua/client/Entity/`, `shared/animal/`, `keysB42.ini`. | `ls` of the install |
 | V3 | `ISTimedActionQueue` exposes `addToQueue`, `clearQueue`, `resetQueue`, `hasActionType`, `isPlayerDoingAction`; `ISWalkToTimedAction(character, square, additionalTest, ctx)` with `setOnComplete`. | Lua docs generated from **42.20.3** + `media/lua/client/TimedActions/` on disk |
 | V4 | Chat send exists client‑side: `processSayMessage()`, `processShoutMessage()`, `processGeneralMessage()` — `ISChat.lua:529/540/542`. | grep of local install |
@@ -97,7 +124,7 @@
 
 | # | Decision | Effect |
 |---|---|---|
-| D1 | **42.20.3 stable** | Pin the branch; expect patch churn (R1) |
+| D1 | **B42 stable, currently 42.22.2** *(was 42.20.3)* | Pin the branch; expect patch churn (R1). Re‑check engine facts against the jar after each patch |
 | D2 | **Separate Steam account + separate PZ install, this machine** | NV5 resolved. RAM ≈ 6 (PZ×2) + 4 (server) + 4 (models) ≈ 14 of 40 GB |
 | D3 | **Private server only** | R2 drops to Low. Public‑server work struck, not deferred |
 | D4 | **CPU is the contract; GPU flag permitted; GPU used freely for dev** | See §2.4 — this has a sharper consequence than v1.1 assumed |
@@ -116,7 +143,7 @@
 4. ~~Acceptable death rate~~ → D6.
 5. ~~"PZ B42 has no Tracking skill" — Tom's backstory needs a substitute~~ → **resolved and dropped.** The shoplifter‑spotting backstory maps to **Cat's Eyes** (night vision) and **Gymnast** (Lightfoot/Nimble — moving quietly and reacting), which is what the player chose. There is no Tracking skill to substitute for; the flavour is carried by traits that exist. See V20/V21.
 
-**Still open — and now the only thing that can change the project's shape: NV2.**
+6. ~~NV2: can a client mod enqueue timed actions the B42 server accepts?~~ → **yes** (V29–V32). **Phase 0 is closed; M0 passed.**
 
 ---
 
@@ -346,61 +373,80 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
 
 ### 1.0 Foundations & verification **[CP]**
 
-- **1.1 Environment baseline** — pin 42.20.3, second Steam account + install, local dedicated server, git repo.
-  Deps: none · Success: **a vanilla client joins the local server and survives 5 min; both PZ clients run concurrently** · **S**.
-- **1.2 Spike: file I/O throughput (NV1)** ∥ — Deps: 1.1 · Success: **4 Hz, 8 KB writes for 30 min, < 1 ms mean added frame time, zero frames > 50 ms** · **S** · risk: synchronous flush → hitch. Fallback: 2 Hz, or compact CSV.
-- **1.3 Spike: action enqueue in MP (NV2, NV6)** ∥ **[CP]** — Deps: 1.1 · Success: **walk, open door, search container, take item, chop tree, craft one plank all complete on the dedicated server, no desync, no anti‑cheat log entry, item survives a relog** · **M** · **This task can change the shape of the project. Do it first.**
-- **1.4 Spike: chat send/receive (NV3)** ∥ — Success: mod‑sent line appears in a second client within 1 s; inbound captured with sender + channel · **S**.
-- **1.5 Mod checksum / server config (NV4)** ∥ — Success: modded client joins with `DoLuaChecksum=true` · **S**.
-- **1.6 LLM runtime baseline under real load** ∥ — Deps: none · Success: **re‑run `bench4` with PZ actually running (not hog threads): 1.7b CPU p95 ≤ 5 s, PZ frame time within +10 % of vanilla, affinity plan A1 confirmed or corrected** · **S** · *Closes the last measurement debt — V13–V19 used synthetic contention.*
-- **1.7 Model warm‑up harness** ∥ *(new)* — Deps: 1.6 · Deliverable: `agent/llm/warmup.py` · Success: **throwaway call at startup and after any idle eviction; first real call ≤ 2× warm p95; agent refuses to join a server until warm** · **S** · *Without this, V17's 19.5 s cold start looks like a hang on a live server.*
+- 🟡 **1.1 Environment baseline** — pin 42.20.3, second Steam account + install, local dedicated server, git repo.
+  Deps: none · Success: **a vanilla client joins the local server and survives 5 min; both PZ clients run concurrently** · **S** · **Status:** server, client and repo are in daily use (now 42.22.2). A second client running alongside hasn't been recorded; it is first needed for M5.
+- ✅ **1.2 Spike: file I/O throughput (NV1)** ∥ — Deps: 1.1 · Success: **4 Hz, 8 KB writes for 30 min, < 1 ms mean added frame time, zero frames > 50 ms** · **S** · risk: synchronous flush → hitch. Fallback: 2 Hz, or compact CSV.
+- ✅ **1.3 Spike: action enqueue in MP (NV2, NV6)** ∥ **[CP]** — Deps: 1.1 · Success: **walk, open door, search container, take item, chop tree, craft one plank all complete on the dedicated server, no desync, no anti‑cheat log entry, item survives a relog** · **M** · **This task can change the shape of the project. Do it first.** · **Status:** passed (NV2 runs 2–3, `docs/NV2_RUN3_VERDICT.md`); chop was skipped (no axe), craft passed.
+- ✅ **1.4 Spike: chat send/receive (NV3)** ∥ — Success: mod‑sent line appears in a second client within 1 s; inbound captured with sender + channel · **S**.
+- ✅ **1.5 Mod checksum / server config (NV4)** ∥ — Success: modded client joins with `DoLuaChecksum=true` · **S**.
+- ⬜ **1.6 LLM runtime baseline under real load** ∥ — Deps: none · Success: **re‑run `bench4` with PZ actually running (not hog threads): 1.7b CPU p95 ≤ 5 s, PZ frame time within +10 % of vanilla, affinity plan A1 confirmed or corrected** · **S** · *Closes the last measurement debt — V13–V19 used synthetic contention.*
+- ⬜ **1.7 Model warm‑up harness** ∥ *(new)* — Deps: 1.6 · Deliverable: `agent/llm/warmup.py` · Success: **throwaway call at startup and after any idle eviction; first real call ≤ 2× warm p95; agent refuses to join a server until warm** · **S** · *Without this, V17's 19.5 s cold start looks like a hang on a live server.* · Tracked in #11 (LLM tier, deferred until after M3).
 
 ### 2.0 Bridge (ZOMBIE‑Bridge Lua mod) **[CP]**
 
-- **2.1 Mod skeleton + config** — Deps: 1.2 · Success: loads on B42 client and server, logs version · **S**.
-- **2.2 State serializer** — Deps: 2.1, 1.2 · Success: **validates against `schema/state.schema.json` on 10,000 consecutive writes; ≤ 12 KB p99; every §2.5 field present** · **M** · risk: vision scan cost → 20×20 window, cap 40 zombies, stagger across frames.
-- **2.3 Command reader + whitelist validator** — Deps: 2.1 · Success: **100 % of a 200‑case fuzz corpus rejected with a reason, zero Lua errors** · **M**.
-- **2.4 Action translator** — Deps: 2.3, 1.3 · Success: **each of the 33 ops has an in‑game test producing the expected world change; ≥ 30/33 pass** · **L** · **[CP]**.
-- **2.5 Ack channel** — Deps: 2.4 · Success: every `seq` gets a terminal status within TTL; no orphans over 1 h · **S**.
-- **2.6 Chat I/O** — Deps: 2.1, 1.4 · Success: round‑trip < 1 s, sender/channel preserved · **S**.
-- **2.7 T0 reflex layer** — Deps: 2.2, 2.4 · **[CP]** · Success: **with the Python agent stopped and Ollama not running, Tom survives ≥ 20 in‑game minutes in a moderate‑zombie street, eats/drinks on moodles, and reacts to a zombie entering 3 tiles within 200 ms** · **M** · *This test is the §2.3 invariant made executable.*
-- **2.8 Kill switch** — Deps: 2.3 · Success: `STOP` file **or** in‑game key **or** admin `!bot stop` idles Tom within 500 ms · **S** · *Early, not late.*
+- ✅ **2.1 Mod skeleton + config** — Deps: 1.2 · Success: loads on B42 client and server, logs version · **S**.
+- ✅ **2.2 State serializer** — Deps: 2.1, 1.2 · Success: **validates against `schema/state.schema.json` on 10,000 consecutive writes; ≤ 12 KB p99; every §2.5 field present** · **M** · risk: vision scan cost → 20×20 window, cap 40 zombies, stagger across frames. · **Status:** built; `state.json` contract in `docs/BRIDGE.md`.
+- ✅ **2.3 Command reader + whitelist validator** — Deps: 2.1 · Success: **100 % of a 200‑case fuzz corpus rejected with a reason, zero Lua errors** · **M**.
+- 🟡 **2.4 Action translator** — Deps: 2.3, 1.3 · Success: **each of the 33 ops has an in‑game test producing the expected world change; ≥ 30/33 pass** · **L** · **[CP]**. · **Status:** 30 ops after the trim (29 + `till`), 28 built, 26 proven live. Open: `climb_window`, a real `harvest`, `forage`, `build` (#7).
+  - ⬜ **2.4a** Prove `climb_window` live, with `smash_window` and `clear_glass` (stub‑tested only): stage an open, a locked and a smashed window in `ops_probe` · **S** · #7
+  - ⬜ **2.4b** Prove a real `harvest` live: a crop grown to harvestable (seeded plot left for its growth days, or a grown plant found in the world) · **S** · #7
+  - ⬜ **2.4c** Build the `forage` op on the search‑mode icon system (`ISSearchManager`); also unblocks scenario 10 · **M** · #7
+  - ⬜ **2.4d** Build the `build` op through the `ISBuildingObject` placement path (barricade first: it feeds `base_security`) · **M** · #7
+- ✅ **2.5 Ack channel** — Deps: 2.4 · Success: every `seq` gets a terminal status within TTL; no orphans over 1 h · **S**.
+- 🟡 **2.6 Chat I/O** — Deps: 2.1, 1.4 · Success: round‑trip < 1 s, sender/channel preserved · **S** · **Status:** send is built (`say` op, 3 s spacing) and NV3 proved delivery; inbound chat is not yet read by the agent.
+- ✅ **2.7 T0 reflex layer** — Deps: 2.2, 2.4 · **[CP]** · Success: **with the Python agent stopped and Ollama not running, Tom survives ≥ 20 in‑game minutes in a moderate‑zombie street, eats/drinks on moodles, and reacts to a zombie entering 3 tiles within 200 ms** · **M** · *This test is the §2.3 invariant made executable.* · **Status:** met on live run 3 (183.6 in‑game minutes with Python off; every reaction within 100 ms). Drinking on a moodle not yet seen live; the op itself is proven.
+- ✅ **2.8 Kill switch** — Deps: 2.3 · Success: `STOP` file **or** in‑game key **or** admin `!bot stop` idles Tom within 500 ms · **S** · *Early, not late.*
 
 ### 3.0 Agent runtime (Python) **[CP]**
 
-- **3.1 Process skeleton + config + logging** ∥ — Success: tails state, structured JSONL, clean shutdown · **S**.
-- **3.2 World model** — Deps: 3.1, 2.2 · Success: **rebuilds a consistent map across a reconnect; ≥ 95 % of searched containers correctly marked** · **M**.
-- **3.3 Tactical executor (behaviour trees)** — Deps: 3.2, 2.4 · **[CP]** · Success: **`loot_building` on a 6‑room house: enters, searches ≥ 80 % of containers, takes food/water/weapons, exits, ≤ 8 in‑game minutes, 0 deaths over 10 trials** · **L**.
-- **3.4 Utility‑AI goal selector (LLM‑free baseline)** — Deps: 3.2 · **[CP]** · Success: **survives ≥ 3 in‑game days unattended in SP, 8/10 runs, with no LLM running at all** · **M** · *The safety net everything else falls back to.*
-- **3.5 T3 deliberative planner** — Deps: 3.4, 1.6, 1.7 · Success: **≥ 95 % of 200 calls schema‑valid; p95 ≤ 15 s CPU; every invalid response falls back to 3.4 with zero stalls** · **M** · *Baseline 9.42 s CPU / 0.84 s GPU.*
-- **3.5a T2 reactive planner** — Deps: 3.5 · Success: **p95 trigger→goal‑committed ≤ 5 s CPU (≤ 1 s GPU) with PZ running; ≥ 99 % schema‑valid; rate limit enforced** · **M** · risk: trigger storms.
-- **3.5b State‑tail projection + device profiles** *(new)* — Deps: 3.5a · Deliverable: `agent/strategy/project_state.py`, `profiles/{thin,rich}.yaml` · Success: **thin profile ≤ 120 tokens and rich ≤ 400; both schema‑valid; profile recorded in every run log; switching profiles changes no other behaviour** · **M** · *Implements §2.4. Directly buys ~150 ms per 10 tokens on CPU.*
-- **3.5c Prefix‑stability guard** — Deps: 3.5 · Deliverable: `tests/test_prefix_stability.py` · Success: **fails if the static prefix hash changes between consecutive calls; a mutated prefix is caught 10/10** · **S** · *Worth ~3× on prefill, not the 150× v1.1 claimed — still the cheapest task here.*
-- **3.5d T2/T3 concurrency load test** — Deps: 3.5a · Success: **with a T3 call in flight, a T2 trigger still commits within its deadline** (cancellation or a second resident model); both models resident < 6 GB · **M** · risk: Ollama queues per model.
-- **3.5e Decision‑quality eval** — Deps: 3.5a, 3.5b · Deliverable: 50‑state golden set with human‑labelled acceptable goals · Success: **1.7b‑thin agrees with the 4b‑rich/human‑preferred goal on ≥ 80 % of states**; below that, escalate per §2.4(4) · **M** · *Latency is solved; this checks we didn't buy speed with stupidity. Currently unmeasured.*
-- **3.6 Preference controller** — Deps: 3.4, 3.5 · Success: **`farming: 0.9, looting: 0.2` shifts ≥ 60 % of goal‑minutes to farming within 10 in‑game minutes** · **M**.
-- **3.7 Chat module** — Deps: 2.6, 3.5 · Success: **0 messages in a 30‑min idle soak with no players; ≤ 1/90 s and ≤ 3/10 min when provoked; ≤ 200 chars; 100 % of a 50‑line red‑team corpus blocked; persona negative‑example block enforced** · **M**.
-- **3.8 Safety governor** — Deps: 3.3, 2.8 · Success: APM ≤ 60/min; safehouse geofence respected; `!bot stop` halts within 2 s · **M**.
+- ✅ **3.1 Process skeleton + config + logging** ∥ — Success: tails state, structured JSONL, clean shutdown · **S**.
+- 🟡 **3.2 World model** — Deps: 3.1, 2.2 · Success: **rebuilds a consistent map across a reconnect; ≥ 95 % of searched containers correctly marked** · **M**. · **Status:** `agent/world.py` built (containers seen/searched, visited cells, danger, fences), saved to `world.json`. Reconnect test not yet run.
+- 🟡 **3.3 Tactical executor (behaviour trees)** — Deps: 3.2, 2.4 · **[CP]** · Success: **`loot_building` on a 6‑room house: enters, searches ≥ 80 % of containers, takes food/water/weapons, exits, ≤ 8 in‑game minutes, 0 deaths over 10 trials** · **L**. · **Status:** routine built; trial not yet run (needs a fixed test house) (#9).
+  - ⬜ **3.3a** Pick a fixed 6‑room test house (map coordinates, room and container count recorded in `tools/scenarios.py`) · **S** · #9
+  - ⬜ **3.3b** A `loot_house` scenario: teleport to the door, run `loot_building`, judge containers searched %, food/water/weapons taken, exit time in in‑game minutes, deaths · **S** · #9
+  - ⬜ **3.3c** A 10‑trial summary (pass count against the criterion above), re‑judgeable offline from the run logs · **S** · #9
+- 🟡 **3.4 Utility‑AI goal selector (LLM‑free baseline)** — Deps: 3.2 · **[CP]** · Success: **survives ≥ 3 in‑game days unattended in SP, 8/10 runs, with no LLM running at all** · **M** · *The safety net everything else falls back to.* · **Status:** 9‑goal selector built and running live; the 3‑day, 8‑of‑10 criterion is not yet measured (#8).
+  - ⬜ **3.4a** Start a run at any of the 10 Muldraugh panel points from the harness (`--start-at` with a panel index), so M3 is measured on the panel · **S** · #8
+  - ⬜ **3.4b** Per‑run verdict in `gate_report`: in‑game days survived, death rate against D6 (≤ 1 per 30 real minutes, spawn deaths excluded) · **S** · #8
+  - ⬜ **3.4c** Multi‑run summary: reads N run folders and reports "survived ≥ 3 in‑game days in k of N" plus gates 15–17 · **S** · #8
+  - ⬜ **3.4d** Unattended reliability for 3‑real‑hour runs: respawn, reconnect and harness restarts without a person (the soak‑5 respawn bug is the model) · **M** · #8
+- ⬜ **3.9 Regression scenarios 1–17** *(added v2.1: M3 requires them, but v2.0 had no task to build them)* — Deps: 3.4 · Success: **every scenario in `SCORING_TEMPLATE.md` Part 4 that M3 needs has a setup and a log‑only judge in `tools/scenarios.py`, and passes live** · **L** · **Status:** 1, 4, 8, 9 built (9 passed live); 12, 13 offline‑tested in the agent; 15–17 in `stuck.py`.
+  - ⬜ **3.9a** Scenario 1 in a real corridor (a fixed building), and live passes of 4 (`night_open`) and 8 (`server_restart`) · **M**
+  - ⬜ **3.9b** Scenario 2: no water source for 2 in‑game days (a water‑free area or shut‑off water) · **M**
+  - ⬜ **3.9c** Scenarios 3 and 5 (broken leg, bitten): find a server‑side way to apply the injury, since a client‑side change is rejected by anti‑cheat · **M**
+  - ⬜ **3.9d** Scenario 10 (forage instead of starving), after 2.4c · **S**
+  - ⬜ **3.9e** Scenarios 11 and 14 (rural route and rural loot preferred): needs the agent to make route and loot‑site choices · **L**
+  - ⬜ **3.9f** Live judges for 12 and 13 (offline‑tested only) · **S**
+  - *Scenarios 6 and 7 are P4 (chat and geofence) and stay with 3.7 / 3.8.*
+- ⬜ **3.5 T3 deliberative planner** — Deps: 3.4, 1.6, 1.7 · Success: **≥ 95 % of 200 calls schema‑valid; p95 ≤ 15 s CPU; every invalid response falls back to 3.4 with zero stalls** · **M** · *Baseline 9.42 s CPU / 0.84 s GPU.*
+- ⬜ **3.5a T2 reactive planner** — Deps: 3.5 · Success: **p95 trigger→goal‑committed ≤ 5 s CPU (≤ 1 s GPU) with PZ running; ≥ 99 % schema‑valid; rate limit enforced** · **M** · risk: trigger storms.
+- ⬜ **3.5b State‑tail projection + device profiles** *(new)* — Deps: 3.5a · Deliverable: `agent/strategy/project_state.py`, `profiles/{thin,rich}.yaml` · Success: **thin profile ≤ 120 tokens and rich ≤ 400; both schema‑valid; profile recorded in every run log; switching profiles changes no other behaviour** · **M** · *Implements §2.4. Directly buys ~150 ms per 10 tokens on CPU.*
+- ⬜ **3.5c Prefix‑stability guard** — Deps: 3.5 · Deliverable: `tests/test_prefix_stability.py` · Success: **fails if the static prefix hash changes between consecutive calls; a mutated prefix is caught 10/10** · **S** · *Worth ~3× on prefill, not the 150× v1.1 claimed — still the cheapest task here.*
+- ⬜ **3.5d T2/T3 concurrency load test** — Deps: 3.5a · Success: **with a T3 call in flight, a T2 trigger still commits within its deadline** (cancellation or a second resident model); both models resident < 6 GB · **M** · risk: Ollama queues per model.
+- ⬜ **3.5e Decision‑quality eval** — Deps: 3.5a, 3.5b · Deliverable: 50‑state golden set with human‑labelled acceptable goals · Success: **1.7b‑thin agrees with the 4b‑rich/human‑preferred goal on ≥ 80 % of states**; below that, escalate per §2.4(4) · **M** · *Latency is solved; this checks we didn't buy speed with stupidity. Currently unmeasured.*
+- ⬜ **3.6 Preference controller** — Deps: 3.4, 3.5 · Success: **`farming: 0.9, looting: 0.2` shifts ≥ 60 % of goal‑minutes to farming within 10 in‑game minutes** · **M**.
+- ⬜ **3.7 Chat module** — Deps: 2.6, 3.5 · Success: **0 messages in a 30‑min idle soak with no players; ≤ 1/90 s and ≤ 3/10 min when provoked; ≤ 200 chars; 100 % of a 50‑line red‑team corpus blocked; persona negative‑example block enforced** · **M**.
+- ⬜ **3.8 Safety governor** — Deps: 3.3, 2.8 · Success: APM ≤ 60/min; safehouse geofence respected; `!bot stop` halts within 2 s · **M**.
 
 ### 4.0 Memory & learning ∥
 
-- **4.1 Run logger** — Deps: 3.1 · Success: **a run replays offline into identical metrics; `stuck_fraction`, longest stuck episode and goal‑switch rate logged every run** (frozen‑score obligation 1) · **S**. · ✅ **BUILT 2026‑11‑29.** `learning/metrics/stuck.py` (gates 15–17 from `agent.jsonl`; replays identically, 19 tests), `learning/metrics/gate_report.py` (every run, drift visible), printed and saved as `run_metrics.json` by `tools/run_session.py` each run. Open question flagged in the module: at `DayLength=3` gate 16's 5 in‑game minutes = 12.5 real s, shorter than the 60 s before an episode counts.
-- **4.2 World memory (SQLite)** — Deps: 3.2 · Success: **run N+1 reaches a known water source ≥ 40 % faster than run 1** · **M**.
-- **4.3 `acquisition_rate` accounting** *(new)* **[CP for P5]** — Deps: 4.1 · Deliverable: `learning/metrics/acquisition.py` + spec · Success: **kcal and water units credited per acquisition event, reconciled against inventory deltas within 5 % over a 3‑day run; foraged/farmed/hunted/looted distinguished** · **M** · ✅ **BUILT 2026‑09‑26.** Spec at `docs/ACQUISITION_SPEC.md` (8 decisions recorded), module + `reconcile()` + `reconcile_rot()` implemented, **22/22 tests pass** including the exploit sweep as regression tests. Food table extracted from the install by `tools/extract_food_table.py` (722 items, 597 with real `Calories`). ~~Remaining: wire the event hooks into the Lua mod~~ — **wired**: the `ZombieAcq` mod writes `acquisition_ledger.txt`; `tools/run_session.py` slices and scores it per life every run (checked 2026‑11‑29).
-- **4.4 Reflection generator** — Deps: 4.1, 3.5 · Success: ≤ 400 words, ≥ 3 falsifiable claims each tagged to a **weight name** or **routine name**; untagged advice discarded · **M**.
-- **4.5 Skill library** — Deps: 3.3, 4.4 · Success: success rate over ≥ 30 attempts drives selection between alternatives · **M**.
-- **4.6 Weight tuner** — Deps: 3.4, 4.1, 4.3 · Deliverable: `learning/tune.py` (**CMA‑ES over 9 weights, one per goal**) · Success: **challenger beats champion on the frozen composite, paired bootstrap p < 0.05 over the 20‑run Muldraugh panel** · **L** · risk: overfitting → held‑out world seeds. **TRIMMED 2026‑09‑26** (`docs/SCOPE_TRIM_v3.md`): the old "~25 weights" was an estimate that never had a list — grep found exactly one named weight. Frozen campaign parameters: **pop 10, 25 generations, 4‑run tuning panel, 5‑day runs, 3× parallel on P‑cores = 1,000 runs ≈ 2.3 months.** Promotion still uses the full 20‑run panel + 10 held‑out seeds.
-- **4.7 Champion/challenger gate** — Deps: 4.6 · Success: **no promotion without the stat gate AND all 17 regression scenarios passing; a deliberately bad challenger is rejected 10/10** · **M**.
+- ✅ **4.1 Run logger** — Deps: 3.1 · Success: **a run replays offline into identical metrics; `stuck_fraction`, longest stuck episode and goal‑switch rate logged every run** (frozen‑score obligation 1) · **S**. · ✅ **BUILT 2026‑11‑29.** `learning/metrics/stuck.py` (gates 15–17 from `agent.jsonl`; replays identically, 19 tests), `learning/metrics/gate_report.py` (every run, drift visible), printed and saved as `run_metrics.json` by `tools/run_session.py` each run. ~~Open question: at `DayLength=3` gate 16's 5 in‑game minutes = 12.5 real s.~~ **Settled 2026‑11‑30:** gate 16 is **5 real minutes (300 s)** (`SCORING_TEMPLATE.md` Part 4; issue #10); the in‑game length is still reported.
+- ⬜ **4.2 World memory (SQLite)** — Deps: 3.2 · Success: **run N+1 reaches a known water source ≥ 40 % faster than run 1** · **M**.
+- ✅ **4.3 `acquisition_rate` accounting** *(new)* **[CP for P5]** — Deps: 4.1 · Deliverable: `learning/metrics/acquisition.py` + spec · Success: **kcal and water units credited per acquisition event, reconciled against inventory deltas within 5 % over a 3‑day run; foraged/farmed/hunted/looted distinguished** · **M** · ✅ **BUILT 2026‑09‑26.** Spec at `docs/ACQUISITION_SPEC.md` (8 decisions recorded), module + `reconcile()` + `reconcile_rot()` implemented, **22/22 tests pass** including the exploit sweep as regression tests. Food table extracted from the install by `tools/extract_food_table.py` (722 items, 597 with real `Calories`). ~~Remaining: wire the event hooks into the Lua mod~~ — **wired**: the `ZombieAcq` mod writes `acquisition_ledger.txt`; `tools/run_session.py` slices and scores it per life every run (checked 2026‑11‑29).
+- ⬜ **4.4 Reflection generator** — Deps: 4.1, 3.5 · Success: ≤ 400 words, ≥ 3 falsifiable claims each tagged to a **weight name** or **routine name**; untagged advice discarded · **M**.
+- ⬜ **4.5 Skill library** — Deps: 3.3, 4.4 · Success: success rate over ≥ 30 attempts drives selection between alternatives · **M**.
+- ⬜ **4.6 Weight tuner** — Deps: 3.4, 4.1, 4.3 · Deliverable: `learning/tune.py` (**CMA‑ES over 9 weights, one per goal**) · Success: **challenger beats champion on the frozen composite, paired bootstrap p < 0.05 over the 20‑run Muldraugh panel** · **L** · risk: overfitting → held‑out world seeds. **TRIMMED 2026‑09‑26** (`docs/SCOPE_TRIM_v3.md`): the old "~25 weights" was an estimate that never had a list — grep found exactly one named weight. Frozen campaign parameters: **pop 10, 25 generations, 4‑run tuning panel, 5‑day runs, 3× parallel on P‑cores = 1,000 runs ≈ 2.3 months.** Promotion still uses the full 20‑run panel + 10 held‑out seeds.
+- ⬜ **4.7 Champion/challenger gate** — Deps: 4.6 · Success: **no promotion without the stat gate AND all 17 regression scenarios passing; a deliberately bad challenger is rejected 10/10** · **M**.
 
 ### 5.0 Multiplayer & ops
 
-- **5.1 Private server hardening** — Deps: 1.5 · Success: agent reconnects within 60 s of a server restart · **S**.
-- **5.2 Failure injection** — Deps: 2.x, 3.x · Success: survives 200 ms lag, 5 s freeze, disconnect, crash, **10‑minute LLM stall**, and a mid‑write kill, without corrupting memory · **M**.
-- **5.3 Disclosure kit** ∥ — Deliverable: `[AI]` name tag, join line, `!bot` response · **S**.
-- **5.4 Dashboard** ∥ — Deps: 4.1 · Success: live goal, planner rationale, **prefill/decode split**, device profile, CPU/RAM, run metrics vs champion band, **plus the three unscored stuck diagnostics** · **M**.
-- **5.5 Soak test** — Deps: 5.1, 5.2 · Success: **8 h continuous, no crash, memory growth < 10 %/h, no unhandled exceptions** · **M**.
+- ⬜ **5.1 Private server hardening** — Deps: 1.5 · Success: agent reconnects within 60 s of a server restart · **S**.
+- ⬜ **5.2 Failure injection** — Deps: 2.x, 3.x · Success: survives 200 ms lag, 5 s freeze, disconnect, crash, **10‑minute LLM stall**, and a mid‑write kill, without corrupting memory · **M**.
+- ⬜ **5.3 Disclosure kit** ∥ — Deliverable: `[AI]` name tag, join line, `!bot` response · **S**.
+- ⬜ **5.4 Dashboard** ∥ — Deps: 4.1 · Success: live goal, planner rationale, **prefill/decode split**, device profile, CPU/RAM, run metrics vs champion band, **plus the three unscored stuck diagnostics** · **M**.
+- ⬜ **5.5 Soak test** — Deps: 5.1, 5.2 · Success: **8 h continuous, no crash, memory growth < 10 %/h, no unhandled exceptions** · **M**.
 
-**Critical path:** 1.1 → **1.3** → 2.1 → 2.4 → 2.7 → 3.3 → 3.4 → 3.5 → 4.3 → 4.6 → 4.7
+**Critical path:** ~~1.1 → 1.3 → 2.1 → 2.4 → 2.7~~ (done) → **3.3 → 3.4** → 3.5 → 4.3 → 4.6 → 4.7. *(v2.0 original: 1.1 → **1.3** → 2.1 → 2.4 → 2.7 → 3.3 → 3.4 → 3.5 → 4.3 → 4.6 → 4.7)*
 **Parallel from day 1:** 1.6, 1.7, 3.1, 4.1, 5.3, 5.4
 
 ---
@@ -409,10 +455,10 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
 
 | ID | Milestone | Definition of done |
 |---|---|---|
-| **M0** | **Phase 0 go/no‑go** *(new)* | NV1, NV2, NV3, NV4, NV6 answered in writing. **If NV2 fails, the project is re‑scoped before any further build.** |
-| **M1** | Read game state | `state.json` validates on 10k consecutive writes at 4 Hz; < 1 ms mean added frame time; external Python renders a live text view |
-| **M2** | Execute basic actions | ≥ 30 of 33 ops verified in‑game on the private server; ack for every command; kill switch < 500 ms |
-| **M3** | Survive autonomously (SP) | **Utility‑AI baseline, no LLM**: survives ≥ 3 in‑game days in 8/10 runs on the Muldraugh panel; death rate ≤ 1/30 min (D6); regression scenarios 1–17 pass; 0 unhandled crashes |
+| **M0** ✅ | **Phase 0 go/no‑go** *(passed: all five NVs answered yes)* | NV1, NV2, NV3, NV4, NV6 answered in writing. **If NV2 fails, the project is re‑scoped before any further build.** |
+| **M1** ✅ | Read game state | `state.json` validates on 10k consecutive writes at 4 Hz; < 1 ms mean added frame time; external Python renders a live text view |
+| **M2** 🟡 | Execute basic actions *(28 of 30 built, 26 proven; #7)* | ≥ 30 of 33 ops verified in‑game on the private server; ack for every command; kill switch < 500 ms |
+| **M3** 🟡 | Survive autonomously (SP) *(in progress; #8, #9)* | **Utility‑AI baseline, no LLM**: survives ≥ 3 in‑game days in 8/10 runs on the Muldraugh panel; death rate ≤ 1/30 min (D6); regression scenarios 1–17 pass; 0 unhandled crashes |
 | **M4** | Preference steering | `prefs.yaml` shifts ≥ 60 % of goal‑minutes within 10 in‑game minutes; farming preference ≥ 2× Farming XP vs baseline (n=10, significant) |
 | **M5** | Joins multiplayer | Joins the private B42.20 server with `DoLuaChecksum=true`, plays 2 h alongside a human, 0 anti‑cheat entries, 0 desyncs, auto‑reconnects |
 | **M6** | In‑game chat | Responds in character within 5 s; 0 unprompted messages in a 30‑min idle soak; rate limits enforced; red‑team corpus 100 % blocked; disclosure answer correct |
@@ -544,6 +590,10 @@ Stuck time is **not scored** — it is pass/fail gates 15–17, with the three d
 
 ## 11. Stack & repo
 
+> **2026‑12‑05:** the tree below is the v2.0 *planned* layout. The repository as built is
+> flatter (`agent/runtime.py`, `utility.py`, `routines.py`, `world.py`; `tools/`;
+> `learning/metrics/`) and runs on Python 3.14: see `README.md` and `CONTRIBUTING.md`.
+
 ```
 zombie/
 ├── mods/ZombieBridge/              # client Lua mod (Build 42)
@@ -590,7 +640,7 @@ zombie/
 |---|---|---|---|
 | **P0 Verify** | 1–2 wk | 1.1–1.7. **Go/no‑go on NV1–NV4, NV6 → M0** | **Never cut.** If NV2 fails the project changes shape |
 | **P1 "it reads and it moves"** | 2–3 wk | 2.1–2.6, 2.8, 3.1–3.2 → **M1, M2** | — |
-| **P2 "it survives"** | 3–4 wk | 2.7 reflex, 3.3 routines, 3.4 utility AI, 4.1 logging → **M3**. **Still no LLM.** | The honest MVP. If all else is cut you have a competent scripted survivor — the hard part |
+| **P2 "it survives"** | 3–4 wk | 2.7 reflex, 3.3 routines, 3.4 utility AI, 3.9 regression scenarios, 4.1 logging → **M3**. **Still no LLM.** | The honest MVP. If all else is cut you have a competent scripted survivor — the hard part |
 | **P3 "it thinks & obeys"** | 2–3 wk | 3.5, 3.5a–3.5e, 3.6, 1.7 → **M4, M6b** | Cut the planner; prefs work as direct utility multipliers, so M4 is reachable with zero LLM |
 | **P4 "it plays with people"** | 2 wk | 5.1–5.3, 3.8, 2.6/3.7 → **M5, M6** | Cut chat (the stated bonus); keep M5 |
 | **P5 "it gets better"** | 4–5 wk | **4.3 first**, then 4.2, 4.4–4.7, 5.5 → **M7** | Cut CMA‑ES, keep manual tuning + reflections; M7 weakens to "we can measure it" |
@@ -604,11 +654,18 @@ zombie/
 
 ## 13. What's still open
 
-1. **NV2 (task 1.3)** — can a client mod enqueue timed actions the B42 server accepts? **The single biggest unknown.** Everything in §4 after 2.4 assumes yes.
-2. **NV1, NV3, NV4, NV6** — the rest of Phase 0.
-3. **Task 1.6** — re‑measure latency with PZ actually running. V13–V19 used synthetic contention; PZ is single‑core bound and will interfere differently.
-4. **Task 3.5e** — is `qwen3:1.7b` on a thin state tail actually as *good* as 4b on a rich one? Latency is solved; **decision quality is unmeasured.**
-5. **Task 4.3** — `acquisition_rate` is 17.5 % of the composite and is currently prose, not code.
-6. **Gate thresholds** — the 40 tiles in scenario 12 and 12 switches/hour in 17 are guesses pending live data.
+*Rewritten 2026‑12‑05. The v2.0 list (NV1–NV4, NV6, task 4.3) is closed: Phase 0 passed and
+the acquisition ledger is built.*
 
-**The asymmetry worth restating:** the LLM latency question that dominated v1.0 and v1.1 is now measured and solved — twice, the second time correctly. The Lua/server‑authority question is still unmeasured and can still force a redesign. **Phase 0 attacks NV2 first, not the AI.**
+1. **M3 is the next gate.** Tasks 3.3 (6‑room house loot trial, #9) and 3.4 (3 in‑game days
+   unattended, 8 of 10 runs, #8) are built but not yet measured, and 13 of the 17 regression
+   scenarios are not built yet.
+2. **Crowd combat** (packs of 5–9) is the current focus and is tracked under its own
+   GitHub milestone. Open: packs of 8–9 (#2), string‑out (#3), zero‑damage ground hits (#4),
+   rest never seen live (#5), packs vanishing at spawn (#6), crawlers (#19).
+3. **Bridge ops still unproven:** `climb_window`, a real `harvest`, `forage`, `build` (#7).
+4. **Task 1.6** — latency with PZ actually running. Deferred with the LLM tier (#11).
+5. **Task 3.5e** — is `qwen3:1.7b` on a thin state tail as *good* as 4b on a rich one?
+   Decision quality is still unmeasured (#11).
+6. **Gate thresholds** — the 40 tiles in scenario 12 and 12 switches/hour in 17 are still
+   guesses pending live data.
