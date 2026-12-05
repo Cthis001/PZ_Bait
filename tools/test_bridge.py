@@ -867,7 +867,7 @@ missing = lua.eval("""function()
     table.sort(out); return table.concat(out, ",") end""")()
 check("every whitelisted op is implemented or listed as pending with a reason", missing == "", missing)
 n_impl = lua.eval("function() local n = 0 for op in pairs(ZBB.Cmd.OPS) do if ZBB.Cmd.IMPL[op] then n = n + 1 end end return n end")()
-check(f"40 of 42 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand; have {n_impl})", n_impl == 40)
+check(f"41 of 43 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand, hold; have {n_impl})", n_impl == 41)
 
 # eat: food in a bag -> transfer then eat, completed only after the LAST action
 lua.execute("_INV = { _food('Base.Apple', true) }")
@@ -1461,6 +1461,11 @@ check("...the step ended short (walk gone, still 2.5 away) -> walks again", queu
       str(queue_types()))
 lua.execute(f"_ZOMBIES[1].getX = function() return {X} + 1.0 end"); ticks(10)
 check("...in reach -> stomps", lua.eval("_ATTACKS") == 1 and st_of(SEQ[0]) == ["completed|stomp"], str(st_of(SEQ[0])))
+lua.execute("ZBB.Reflex.noDmgBan[7] = getTimestampMs() + 60000")
+r = run([{"op": "stomp"}])
+check("stomp at one T0 gave up on for no damage (crawler, c21 death) -> failed 'no_damage_target'",
+      r == ["failed|no_damage_target"], str(r))
+lua.execute("ZBB.Reflex.noDmgBan[7] = nil")
 lua.execute("_ZOMBIES[1]._prone = false")
 r = run([{"op": "stomp"}])
 check("stomp with no downed zombie -> failed 'no_downed_target'", r == ["failed|no_downed_target"], str(r))
@@ -1888,7 +1893,7 @@ check("6 misses in a row at one zombie -> the 7th eval SIDESTEPS (not a 7th swin
 check("...a step_to that keeps facing that zombie", lua.eval("_LASTA.op") == "step_to" and lua.eval("_LASTA.face") == 1,
       str((lua.eval("_LASTA.op"), lua.eval("_LASTA.face"))))
 check("...the zombie is still close, but no swing cuts the step short", reval() is None)
-lua.execute("ZBB.Reflex.current.r.status = 'completed'; ZBB.Reflex.pendingSide = 1; _ZOMBIES[1]._prone = true; ZBB.Reflex.stompBan = {}")
+lua.execute("ZBB.Reflex.current.r.status = 'completed'; ZBB.Reflex.pendingSide = 1; _ZOMBIES[1]._prone = true; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil")
 check("...a sidestep still pending but the zombie is DOWN -> stomp it first", reval() == "stomp")
 lua.execute("ZBB.Reflex.current.r.status = 'completed'; ZBB.Reflex.pendingSide = nil; _ZOMBIES[1]._prone = false; ZBB.Reflex.current = { kind = 'sidestep', r = { status = 'running' }, t = _MS }")
 lua.execute("ZBB.Reflex.current.r.status = 'completed'; _MS = _MS + 500")
@@ -2242,6 +2247,22 @@ _k = reval()
 check("...two side by side 2.2 off -> pair_close as a JOG (run_to), not a sprint",
       _k == "flee" and last_reflex().get("why") == "pair_close" and lua.eval("_LASTA.op") == "run_to",
       str((_k, last_reflex(), lua.eval("_LASTA and _LASTA.op"))))
+reset_reflex(zombies="{ _z(-2.2, 0), _z(-2.6, 0.8) }", inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.holdAt = { x = _PLAYER:getX(), y = _PLAYER:getY(), untilMs = getTimestampMs() + 60000 }")
+_k = reval()
+check("HOLD (c23 s2): same pair, holding at a fence (op hold) -> no pair_close flee, fights",
+      _k != "flee", str((_k, last_reflex())))
+lua.execute("ZBB.Reflex.holdAt = { x = _PLAYER:getX() + 10, y = _PLAYER:getY(), untilMs = getTimestampMs() + 60000 }")
+reset_reflex(zombies="{ _z(-2.2, 0), _z(-2.6, 0.8) }", inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]")
+_k = reval()
+check("...hold point 10 away (he left it) -> pair_close again", _k == "flee" and last_reflex().get("why") == "pair_close",
+      str((_k, last_reflex())))
+lua.execute("ZBB.Reflex.holdAt = nil")
+r = lua.eval("function() local _, st = ZBB.Cmd.IMPL.hold(_PLAYER, { x = 5, y = 6, seconds = 30 }); return st end")()
+check("op hold: completes and sets the hold point", r == "completed" and lua.eval("ZBB.Reflex.holdAt.x") == 5, str(r))
+lua.eval("function() return ZBB.Cmd.IMPL.hold(_PLAYER, { x = 5, y = 6, seconds = 0 }) end")()
+check("...seconds 0 releases it", lua.eval("ZBB.Reflex.holdAt") is None)
 reset_reflex(zombies="{ _z(-1, 0), _z(-5, 0.5) }", inv="{ _thing('Base.BaseballBat') }", health=100)
 lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]")
 _k = reval()
@@ -2544,7 +2565,7 @@ lua.execute("_ZOMBIES[1]._prone = true; ZBB.State.events = {}")
 check("a DOWNED zombie 2 tiles away, nothing standing -> 'stomp'", reval() == "stomp", str(last_reflex()))
 # live: 109 stomps in 2 minutes on downed zombies that did not die
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.State.events = {}")
+lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.State.events = {}")
 n_st = 0
 for _ in range(10):
     k = reval()
@@ -2571,7 +2592,7 @@ lua.execute("_HOPS = {}; _QUEUE = {}; _QOBJ.current = nil")
 # Issue 2: misses (hits 0) walk the aim, then the target is left alone. k2: a miss moves
 # it only after STOMP_MISS_ROTATE (2) in a row
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("ZBB.Reflex.KILL_TECH = false; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.State.events = {}")
+lua.execute("ZBB.Reflex.KILL_TECH = false; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.State.events = {}")
 _aims = []
 for _ in range(6):
     k = reval()
@@ -2585,7 +2606,7 @@ check("STOMP AIM: 4 misses in a row try aims 0, 0, 0, 1 (3 a guess), then give u
 lua.execute("ZBB.Reflex.KILL_TECH = true")
 # crowd loop c1: the kill technique holds with KILL_FOCUS off -- misses keep aim 0
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("ZBB.Reflex.KILL_FOCUS = false; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}; ZBB.State.events = {}")
+lua.execute("ZBB.Reflex.KILL_FOCUS = false; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}; ZBB.State.events = {}")
 _aims, _waist = [], []
 for _ in range(6):
     if reval() == "stomp":
@@ -2597,7 +2618,7 @@ _gu = [e for e in json.loads(lua.eval("ZBB.State.build(_PLAYER)"))["events"] if 
 check("KILL TECH, focus off: misses keep aim 0, the waist stance is asked for, then it is left alone",
       _aims and set(_aims) == {0} and all(_waist) and len(_aims) <= 4 and len(_gu) >= 1, str((_aims, _waist, _gu)))
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}")
+lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil")
 _aims = []
 for hits in (0, 1, 1):
     if reval() == "stomp":
@@ -2607,7 +2628,7 @@ for hits in (0, 1, 1):
 check("...a stomp that connects (no health read) KEEPS its aim (one miss no longer moves it)", _aims == [0, 0, 0], str(_aims))
 # AIM (k2 + k4): a weak landing does NOT move the aim (aim 0 is the head); a strong one pins it
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("""_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}
+lua.execute("""_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}
 _ZH = 1.6; _ZOMBIES[1].getHealth = function() return _ZH end""")
 _aims = []
 for after in (1.55, 1.0, 0.95, 0.9):
@@ -2619,7 +2640,7 @@ check("AIM: weak (0.05) keeps aim 0; strong (0.55) pins it as best",
       _aims == [0, 0, 0, 0] and lua.eval("ZBB.Reflex.stompAim[1].best") == 0, str(_aims))
 # baseline 20261203_165905 s8: 91 landed stomps (hits 1) at one zombie, health never moved
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("""_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}
+lua.execute("""_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}
 _ZOMBIES[1].getHealth = function() return 1.7 end""")
 n_st = 0
 for _ in range(6):
@@ -2630,7 +2651,7 @@ for _ in range(6):
 check("NO DAMAGE: 4 landed stomps that take no health -> the target is left alone", n_st == 4, str(n_st))
 # user: on the waist, facing the head guess -- a clean miss means the head is behind: flip
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}")
+lua.execute("ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}")
 _aims = []
 for _ in range(5):
     if reval() == "stomp":
@@ -2641,7 +2662,7 @@ lua.execute("ZBB.Reflex.KILL_FOCUS = false")
 check("KILL FOCUS (waist stance): a clean miss keeps the aim on the head (no flip); the 5th is refused", _aims == [0, 0, 0, 0], str(_aims))
 # t7: 18 landings of 0.01-0.24 on one zombie -- under KILL_FOCUS weak landings count too
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("""ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}
+lua.execute("""ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}
 _ZH = 1.7; _ZOMBIES[1].getHealth = function() return _ZH end""")
 n_st = 0
 for _ in range(6):
@@ -2653,7 +2674,7 @@ lua.execute("ZBB.Reflex.KILL_FOCUS = false")
 check("KILL FOCUS: 4 weak landings (0.05 each) -> left alone until it falls elsewhere", n_st == 4, str(n_st))
 # t9: 114 clean misses at one zombie -- under KILL_FOCUS misses count toward the same cap
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompAim = {}")
+lua.execute("ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}")
 n_st = 0
 for _ in range(6):
     if reval() == "stomp":
@@ -2665,7 +2686,7 @@ check("KILL FOCUS: 4 clean misses in a row -> left alone until it falls elsewher
 # c13 (3-hour run 20261202_203539_s1): an id the bridge refuses -> the plain stomp had no
 # target, so the cap never counted it: 611 stomps in 10 min at endurance 4
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("_ZOMBIES[1]._prone = true; _ZOMBIES[1].getOnlineID = function() return -5 end; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.State.events = {}")
+lua.execute("_ZOMBIES[1]._prone = true; _ZOMBIES[1].getOnlineID = function() return -5 end; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.State.events = {}")
 n_st = 0
 for _ in range(14):
     if reval() == "stomp":
@@ -2677,7 +2698,7 @@ check("STOMP CAP c13: target id refused -> plain stomps still count against the 
 check("...the refusal logs the id it refused", _rf and _rf[0].get("target") == -5, str(_rf[:1]))
 # live (horde15_town 2): 109 stomps, each "failed timeout" after 5 s -- 9 min stuck
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
-lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.stompFails = {}")
+lua.execute("_ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompFails = {}")
 n_st = 0
 for _ in range(6):
     if reval() == "stomp":

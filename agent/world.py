@@ -83,6 +83,7 @@ class World:
         self.intents: dict[str, dict] = {}       # kind -> {x, y, z, t}: see INTENT_TTL_S
         self._explore_kind, self._known_kind = None, None
         self.zombies: dict[str, dict] = {}       # id -> {x, y, z, h}: see ZMAP_HALF_H
+        self.fences: dict[str, dict] = {}        # 'x,y,z' -> low fence seen (routines._vault_fence)
         self.game_h = time.time() * GAME_H_PER_S
         if path and os.path.exists(path):
             try:
@@ -127,6 +128,9 @@ class World:
             # containers held items yet all read explored, and none was searched).
             # Only Tom's own search events mark a container searched.
             rec["explored"] = bool(c.get("searched"))
+        for e in st["vision"].get("exits", []):
+            if e.get("type") == "fence" and not e.get("tall"):
+                self.fences["%d,%d,%d" % (e["x"], e["y"], e.get("z", 0))] = e
         for w in st["vision"].get("water", []):
             k = "%d,%d,%d" % (w["x"], w["y"], w["z"])
             self.water[k] = dict(w, last_seen=now)

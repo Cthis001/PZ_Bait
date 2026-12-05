@@ -73,6 +73,8 @@ C.OPS = {
     -- a walk that keeps facing zombie `face` (never turn Tom's back on it)
     step_to   = with(XY, { face = f("int", false, -1, ZID) }),
     face      = { x = f("int", true, 0, 100000), y = f("int", true, 0, 100000) },
+    -- FENCE HOLD (ZBB_Reflex HOLD): T0 keeps him at (x, y) for `seconds` (0 releases)
+    hold      = { x = f("int", true, 0, 100000), y = f("int", true, 0, 100000), seconds = f("int", true, 0, 120) },
     attack    = { target = f("int", false, -1, ZID) },
     aim       = { x = f("int", false, 0, 100000), y = f("int", false, 0, 100000) },
     shove     = {},

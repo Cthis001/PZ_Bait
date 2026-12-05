@@ -2091,6 +2091,15 @@ episode looks for one failure and fixes it.
 | c13 | `20261204_195058_s1`, `_s2` | 2 | 0 | Bigger packs (7, 9). 0 deaths, health ≥ 98.9, but 2 kills. **s1:** 43 horde flees, endurance moodle 2 for half the life, pick-off never fired. The 10 s horde hold kept him jogging 18 tiles from **one** zombie 12 off; the pack caught up together and he ran again, so they never strung out to the 10-tile pick gap. 24 jogs ran at moodle 2. | **Thinner hold:** fit and armed, horde mode lasts only while more than `PICK_MAX` (2) are within 12; 1–2 he fights. **Walk, not jog:** a flee with the nearest ≥ `FLEE_WALK_D` 8 off and not bleeding walks (`walk_to`). |
 | c14 | `20261204_201844_s1`, `_s2` | 5 | 0 | 0 deaths, health ≥ 89, but 18.2 swings per kill. All 23 `pair_close` flees **sprinted** (18–24 tiles), so endurance moodle 2 held ~40 % of the time, and every blow at moodle 2 does ×0.2. Rest still never sat (`rest_move` 15, `not_clear` 6, `aborted` 4): a pack in sight the whole time. Another pack vanished right after its spawn (`quiet` in 45 s, 0 of 6). | **Pair close jogs:** a `pair_close` flee sprints only with one within 1.5 (`PAIR_SPRINT_D`); else `run_to`, and a walk from 8 off. |
 | c15 | `20261204_204539_s1`, `_s2` | 13 | 0 | **A pack of 7 cleared, 7 of 7** (441 s, s1); s2 took 3 of 5, then 3 more of the next. Pooled 10 engagements, 1.2 kills each, 5.6 swings per kill, ground damage 0.40; **endurance moodle 0 in every summary of both lives**; lowest health 77. Baits: 9 `gone_close` (killed), 2 `joined`. `pair_close` flees: 12 jogs, 1 sprint. | — |
+| c16 | `20261205_014138_s1`, `_s2` | 6 | 0 | Packs 3 of 6, 3 of 6, 0 of 6; an 8 and a 9 unfinished. s1: the pack of 8 chased with 4 in a clump; 170 s of horde flee → bait the clump → horde flee, no kill. 67 % of engagements ended in a flee. | **String out:** a chasing clump (3+ aware within 15, the nearest with 2+ others within 6) → walk away from it in 20-tile legs while it stays a clump (`string_out`, endurance < 2, health ≥ 50) |
+| c17 | `20261205_021240_s1`, `_s2` | 9 | 0 | Pack of 7: 5 of 7 killed; a 9 and a 5 unfinished. String-out fired 10 times; after 8 of them **none** were chasing: the 20-tile leg lost the whole clump, then he walked back and drew it in together. Swings per kill 10.5 / 21.7: most landed ground hits left the zombie's health unchanged (old quirk, much more often here). | Legs 20 → 10, up to 6, checked each time |
+| c18 | `20261205_024208_s1`, `_s2` | 5 | 0 | Packs of 6 and 5, neither finished. 10-tile legs kept the clump together behind him (s1 ~20 legs, s2 ~8 in a row with 4–6 still clumped); most of each life spent walking away, kills only in the last 1–2 min. Swings per kill 6.0 / 5.5, ground damage 0.30 / 0.64. | **Paused here (user).** Walking does not string out a clump: 20 tiles loses all of them, 10 keeps them together |
+| c19 | `20261205_033603_s1`, `_s2` | 10 | 0 | **Pack of 8: 7 of 8 killed** (s1, best on 8+), 6.4 swings per kill, 1.0 kill per engagement. s2 (pack of 6, 14–15 within 30 with the locals): 3 kills; 160 s of T0 horde flees in 12–18-tile hops from up to 8. All 8 waits ended `came` after 0–14 s (one into the window). Endurance 0 throughout; lowest health 99. | — (run again for a second sample) |
+| c20 | `20261205_040250_s1`, `_s2` | 5 | 0 | Same code as c19. Packs 3 of 6, 2 of 6, a 9 unfinished. s2: 12 string-outs in 4.5 min, every wait `came` -- **the clump came back together** and he walked off again; 1 kill in that time. 100 % / 83 % of engagements ended in a flee. | **Loop paused for a design call.** c19+c20: 15 kills in 4 lives, 0 deaths (c15: 13 in 2) |
+| c21 | `20261205_101753_s1`, `_s2` | 5 | **1** | **Fence vault** (low fence within 8, clump on his side, nearer him than them → `climb_fence`, then hold facing it up to 40 s). One vault (s2): 4 chasing, 2 killed at the fence in 40 s, none left chasing. s1 found no fence that qualified (walk legs only, 2 kills). **Death (s2):** a crawler (prone, not knocked down) took 0 from every landed ground hit; T0 gave up on it (`stomp_no_damage`) but the agent's fight sent ~20 more stomps while it bit him, 89 → 51, then 13 at the rest, dead. | **No-damage ban:** T0's give-up bans the target 120 s, backs off it, and the stomp op refuses it (`no_damage_target`); the agent then walks 6 away and leaves it alone 120 s |
+| c22 | `20261205_105034_s1`, `_s2` | 6 | 0 | Pack of 6: **5 of 6** (s2); a 5, a 9 and a 6 unfinished. 3 vaults → 1, 0 (`reflex:flee` cut it), 3 kills (3 in 37 s at the fence, s2). Walk legs + waits: 9, ~1 kill between them. No crawler stomp loops (no-damage ban held). | **Fence memory:** `world.fences` keeps low fences seen; a vault may use one up to 20 tiles off if it lies away from the clump (`VAULT_SEEK`); `climb_fence` walks him there |
+| c23 | `20261205_111734_s1`, `_s2` | 1 | 0 | Packs of 7 and 9, 1 kill. 3 vaults (s2), 0 kills at the fences: they **did** come over and fall (stomps), but two up near him fired T0 `pair_close` and ran him off the fence mid-kill (s2 158 s, 438 s), then `still_in_sight` kept him off. | **Hold:** op `hold x y seconds`; after a vault the agent holds there (45 s, released after). Within 4 of it and health ≥ 50, T0 skips `pair_close` and `still_in_sight`, and horde mode needs 5+ with a clear line. Flanked / surrounded still flee |
+| c24 | `20261205_114626_s1`, `_s2` | 2 | 0 | Packs of 5 and 8, 2 kills; **no fence qualified in either life**, so the hold never ran. 22 `pair_close` flees; s2: three caught him mid-flee (bitten, surrounded 2), 100 → 38, lowest 7.9. No-damage ban worked (crawler left at 501 s, s1). | **Loop paused (report).** c21–c24: 14 kills in 8 lives, 1 death -- worse than c12–c15 (32 in 8, 0) |
 
 - **Drift check (c3–c5 against kill-mode v2, per blow):**
 
@@ -2116,6 +2125,28 @@ episode looks for one failure and fixes it.
     pack was always in sight. In c15 endurance never reached moodle 2, so it wasn't needed.
   - **Open:** packs of 8–9 aren't cleared in 9 minutes. A pack sometimes vanishes right after its
     spawn (harness). Ground-hit landing varies a lot between lives.
+- **Status after c18 (paused, user):** c16–c18, 6 lives, 0 deaths, 20 kills; no pack cleared in full.
+  - **c19: 20-tile legs + wait** (`STRING_WAIT` 25 polls facing back, until one is in the window):
+    every wait ended `came`; s1 took 7 of a pack of 8. The T0 horde flee (12–18-tile hops) still
+    has no wait of its own: s2's 160 s of hops from up to 8 never broke contact.
+  - **c20:** the wait does not split them either: a clump that loses him walks on to where he was
+    together, so `came` was the whole clump again (s2: 12 legs in a row). Distance and time alone
+    do not string out a pack. Candidates: a leg routed over a fence (each one vaults and falls on
+    its own -- single file, and prone for a ground hit), or a doorway as a choke point.
+  - **c21 fence vault:** worked the one time a fence qualified (2 of 4 at the fence, none left chasing).
+    Fences that qualify are rare near the spawn: 1 vault in 2 lives.
+  - **Zero-damage ground hits are crawlers** (`zfl` 5 = on floor + prone, not knocked down; damaging
+    hits had `zfl` 2 = knocked down). Their bites killed him in c21.
+  - **After c24:** c21–c24 = 14 kills / 8 lives / 1 death against c12–c15 = 32 / 8 / 0. Two-life
+    samples swing 1–13 kills with the same code (c19 10 → c20 5), so single episodes cannot rank
+    changes. Vaults: 8 tried in 8 lives, 7 climbed; at the fence 2, 1, 0, 3, 0, 0 kills.
+  - **String out** works mechanically (clumps lose him), but neither leg length leaves one or two out
+    ahead: shamblers keep pace with a walk, so the clump either follows together or drops him. Next idea:
+    break line of sight (a corner, a fence hop) instead of distance, or go back to 20-tile legs and take
+    whichever one finds him first. c18 code had 10-tile legs; c19 went back to 20 plus the wait.
+  - **Ground hits that land for 0 damage:** c17 s1 had 9 of 12 landed ground hits at 0; c15 had some.
+    Unexplained (client-side zombie health not updated in MP?).
+  - **Rest:** still never sat live; health never fell below 89 in c16–c18.
 - **Inch (user, after c6):** `walk_to … inch N` routes as usual (round fences and stair
   rails) and cuts the path after N tiles (`C.inchPath`). Bait inches 2.5 at a time until the
   target or another turns, or it is within 7. The approach inches when the target has 2 or

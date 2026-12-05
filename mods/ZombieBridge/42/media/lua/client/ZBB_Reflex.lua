@@ -97,6 +97,28 @@ R.hits = {}
 -- inside STOMP_WINDOW_MS, leave it alone for STOMP_BAN_MS.
 R.STOMP_MAX, R.STOMP_WINDOW_MS, R.STOMP_BAN_MS = 6, 15000, 10000
 R.stomps, R.stompBan = {}, {}
+-- NO-DAMAGE BAN (crowd c21 s2, 20261205_101753_s2: death). A crawler (prone, not
+-- knocked down) took 0 from every landed ground hit; T0 gave up on it, but the
+-- AGENT's fight kept sending stomp at it (~20 more) while it bit him, 89 -> 13.
+-- A target given up for no damage is refused by the stomp op (ZBB_Ops) for
+-- NODMG_BAN_MS, and T0 backs off it.
+R.noDmgBan, R.NODMG_BAN_MS = {}, 120000
+-- HOLD (crowd c23 s2, 20261205_111734_s2): after a fence vault they came over and
+-- fell (stomps), but two up near him fired 'pair_close' and ran him off the fence
+-- mid-kill, twice; 'still_in_sight' then kept him off it. The agent sets a hold
+-- point (op hold). Within HOLD_R of it and health >= PICK_HP: no pair_close, no
+-- still_in_sight, and horde mode only past HOLD_HORDE with a clear line (the ones
+-- still behind the fence have none). Flanked / surrounded rules still apply.
+R.holdAt, R.HOLD_R, R.HOLD_HORDE = nil, 4, 4
+function R.holding(p)
+    local h = R.holdAt
+    if not h then return false end
+    if getTimestampMs() >= h.untilMs then R.holdAt = nil; return false end
+    local dx, dy = p:getX() - h.x, p:getY() - h.y
+    if dx * dx + dy * dy > R.HOLD_R * R.HOLD_R then return false end
+    local ok, hp = pcall(function() return p:getBodyDamage():getHealth() end)
+    return (ok and hp or 100) >= R.PICK_HP
+end
 -- live (horde15_town 2): 109 stomps in a row at one downed zombie, each "failed
 -- timeout" after 5 s with Tom not moving -- 9 minutes stuck. The cap above
 -- counts blows in a 15 s window, which 5 s failures never fill. STOMP_FAILS
@@ -440,7 +462,8 @@ function R.threat(p)
                         -- a futile target: not a fight (see FUTILE_SWINGS)
                     elseif ZBB.Ops.prone(z) then
                         local ban = R.stompBan[z:getOnlineID()]
-                        if d <= R.CLOSE + 1 and d < t.pD and not (ban and now() < ban) then
+                        local nb = R.noDmgBan[z:getOnlineID()]
+                        if d <= R.CLOSE + 1 and d < t.pD and not (ban and now() < ban) and not (nb and now() < nb) then
                             t.prone, t.pD = z, d
                         end
                     else
@@ -1129,6 +1152,8 @@ function R.eval(p)
                     R.stompAim[c.target] = sa
                     if (sa.zero or 0) >= R.STOMP_ZERO_MAX then
                         R.stompBan[c.target] = now() + R.STOMP_FAIL_BAN_MS
+                        R.noDmgBan[c.target] = now() + R.NODMG_BAN_MS
+                        R.pendingBack, R.backLeft = c.target, R.BACK_STEPS
                         R.stompAim[c.target] = nil
                         ZBB.State.event("reflex", { act = "give_up", why = "stomp_no_damage", target = c.target,
                             landed = sa.zero })
@@ -1239,6 +1264,7 @@ function R.eval(p)
     -- hold lasts only while more than PICK_MAX are within the radius: 1-2 he fights.
     local holdMin = R.KILL_FOCUS and R.FOCUS_FLEE_N - 2
         or ((armed(p) and hp >= R.PICK_HP and moodle(p, "ENDURANCE") < R.PICK_ENDUR) and R.PICK_MAX or 0)
+    if R.holding(p) then holdMin = math.max(holdMin, R.HOLD_HORDE) end
     local hordeOn = R.hordeUntil ~= nil and now() < R.hordeUntil
         and t.horde > holdMin
     t.hordeFlee = hordeOn
@@ -1333,7 +1359,7 @@ function R.eval(p)
         elseif R.flanked(t) and t.standNear == 2 and armed(p) and hp >= R.LINE_UP_HEALTH and cooled("line_up") then
             want, why = "line_up", "two_flanking"
         elseif R.flanked(t) then want, why = "flee", "flanked"
-        elseif not R.KILL_FOCUS and armed(p) and t.close > 0 and R.pairClose(p, t) then
+        elseif not R.KILL_FOCUS and armed(p) and t.close > 0 and R.pairClose(p, t) and not R.holding(p) then
             want, why = "flee", "pair_close"
         -- UNARMED AND TWO OR MORE (unarmed sprint u2, death 1): bare hands take
         -- ~50 blows a kill (BareHands 0.2-0.4 damage), so a pair is a fight he
@@ -1397,7 +1423,7 @@ function R.eval(p)
     -- keep going (see SIGHT_R): a flee just ended, one still in sight
     if t.seen == 0 then R.chaseLegs = 0 end
     if not want and t.seen > 0 and t.dmin <= R.CHASE_NEAR and R.lastFleeEnd and now() - R.lastFleeEnd < R.CHASE_GAP_MS
-        and R.chaseLegs < R.CHASE_LEGS and not (c and not TERMINAL[c.r.status]) then
+        and R.chaseLegs < R.CHASE_LEGS and not (c and not TERMINAL[c.r.status]) and not R.holding(p) then
         want, why = "flee", "still_in_sight"
         R.chaseLegs, R.lastFleeEnd = R.chaseLegs + 1, nil
     end
@@ -1441,7 +1467,8 @@ function R.eval(p)
             want, why, chain = "flee", (want == "flee" and why or "blocked_ahead"), true
         elseif nearEnd and want == "flee" then
             chain = true
-        elseif nearEnd and not want and t.seen > 0 and t.dmin <= R.CHASE_NEAR and R.chaseLegs < R.CHASE_LEGS then
+        elseif nearEnd and not want and t.seen > 0 and t.dmin <= R.CHASE_NEAR and R.chaseLegs < R.CHASE_LEGS
+            and not R.holding(p) then
             want, why, chain = "flee", "still_in_sight", true
             R.chaseLegs = R.chaseLegs + 1
         end
