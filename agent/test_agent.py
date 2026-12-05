@@ -1460,6 +1460,90 @@ a = g9.send([{"status": "completed"}])
 check("...strung out (one leads) -> string_out_end, then the fight goes on (bait / attack)",
       any(k == "string_out_end" for k, _ in lg9) and any(k == "bait" for k, _ in lg9), str((a, lg9[-3:])))
 g9.close()
+c9, lg9 = _fz([_zz(1, 107.5, 200.5, aware=True), _zz(2, 108.5, 201.5, aware=True),
+               _zz(3, 108.5, 199.5, aware=True)])
+g9 = R.fight_zombies(c9); next(g9)
+c9.state["vision"]["zombies"] = []
+a = g9.send([{"status": "completed"}])
+check("STRING WAIT: the leg lost them all -> waits there facing back (face + idle), not a walk back",
+      a[0]["op"] == "face" and a[1]["op"] == "idle" and a[0]["x"] > 100, str(a))
+c9.state["vision"]["zombies"] = [_zz(1, 107.5, 200.5, aware=True)]
+a = g9.send([{"status": "completed"}, {"status": "completed"}])
+check("...one comes into the window -> string_wait 'came', then the fight takes it",
+      any(k == "string_wait" and kw["outcome"] == "came" for k, kw in lg9) and a[0]["op"] != "idle", str((a, lg9[-2:])))
+g9.close()
+# fence vault (user, after c20): clump east at ~8, a low west-edge fence 3 west of him -> climb it
+def _clump3():
+    return [_zz(1, 107.5, 200.5, aware=True), _zz(2, 108.5, 201.5, aware=True), _zz(3, 108.5, 199.5, aware=True)]
+c9, lg9 = _fz(_clump3())
+c9.state["vision"]["exits"] = [{"x": 97, "y": 200, "z": 0, "type": "fence", "north": False, "tall": False}]
+g9 = R.fight_zombies(c9); a = next(g9)
+check("VAULT: chasing clump east, low fence 3.5 west -> climb_fence there (not a walk)",
+      a[0]["op"] == "climb_fence" and a[0]["x"] == 97 and lg9[-1][0] == "vault", str((a, lg9[-1:])))
+a = g9.send([{"status": "completed"}])
+check("...over it -> tells T0 to hold here (op hold, 45 s)", a[0]["op"] == "hold" and a[0]["seconds"] == R.VAULT_HOLD + 5, str(a))
+a = g9.send([{"status": "completed"}])
+check("...then holds at the fence facing it (face + idle), clump still chasing",
+      a[0]["op"] == "face" and a[0]["x"] == 97 and a[1]["op"] == "idle", str(a))
+c9.state["vision"]["zombies"] = []
+a = g9.send([{"status": "completed"}, {"status": "completed"}])
+check("...none chasing any more -> vault_hold ends and releases the hold (seconds 0)",
+      any(k == "vault_hold" for k, _ in lg9) and a[0]["op"] == "hold" and a[0]["seconds"] == 0, str((a, lg9[-2:])))
+g9.close()
+c9, lg9 = _fz(_clump3())
+c9.state["vision"]["exits"] = [{"x": 104, "y": 200, "z": 0, "type": "fence", "north": False, "tall": False}]
+a = next(R.fight_zombies(c9))
+check("...fence between him and the clump (crossing goes TOWARD them) -> no vault, walks away",
+      a[0]["op"] == "walk_to" and not any(k == "vault" for k, _ in lg9), str(a))
+c9, lg9 = _fz(_clump3())
+c9.state["vision"]["exits"] = [{"x": 97, "y": 200, "z": 0, "type": "fence", "north": False, "tall": True}]
+a = next(R.fight_zombies(c9))
+check("...a tall fence -> no vault", a[0]["op"] == "walk_to", str(a))
+c9, lg9 = _fz(_clump3())
+c9.state["vision"]["exits"] = [{"x": 100, "y": 197, "z": 0, "type": "fence", "north": True, "tall": False}]
+c9.state["vision"]["zombies"] = [_zz(1, 100.5, 207.5, aware=True), _zz(2, 101.5, 208.5, aware=True), _zz(3, 99.5, 208.5, aware=True)]
+a = next(R.fight_zombies(c9))
+check("...north-edge fence 3 north, clump south -> climb it", a[0]["op"] == "climb_fence" and a[0]["y"] == 197, str(a))
+# A/B: ZB_TACTIC=c15 -> no string-out / vault (the c15 bait of the clump's edge)
+R.TACTIC = "c15"
+c9, lg9 = _fz(_clump3())
+c9.state["vision"]["exits"] = [{"x": 97, "y": 200, "z": 0, "type": "fence", "north": False, "tall": False}]
+a = next(R.fight_zombies(c9))
+check("TACTIC c15: chasing clump + fence -> no vault / string-out (bait instead)",
+      not any(k in ("vault", "string_out") for k, _ in lg9) and any(k == "bait" for k, _ in lg9), str((a, lg9)))
+R.TACTIC = "vault"
+# c22: a REMEMBERED low fence 15 west (out of view), clump east -> climb it (it walks him there)
+c9, lg9 = _fz(_clump3())
+c9.world.fences = {"85,200,0": {"x": 85, "y": 200, "z": 0, "type": "fence", "north": False, "tall": False}}
+a = next(R.fight_zombies(c9))
+check("VAULT SEEK: remembered fence 15 west, clump east -> climb_fence there",
+      a[0]["op"] == "climb_fence" and a[0]["x"] == 85, str(a))
+c9, lg9 = _fz(_clump3())
+c9.world.fences = {"100,186,0": {"x": 100, "y": 186, "z": 0, "type": "fence", "north": True, "tall": False}}
+a = next(R.fight_zombies(c9))
+check("...remembered fence 14 north (side-on to the clump, not away) -> no vault, a walk leg",
+      a[0]["op"] == "walk_to", str(a))
+c9, lg9 = _fz(_clump3())
+c9.world.fences = {"75,200,0": {"x": 75, "y": 200, "z": 0, "type": "fence", "north": False, "tall": False}}
+a = next(R.fight_zombies(c9))
+check("...remembered fence 25 west (past VAULT_SEEK) -> a walk leg", a[0]["op"] == "walk_to", str(a))
+w9 = World(); w9.observe(dict(base_state(), vision=dict(base_state()["vision"], exits=[
+    {"x": 5, "y": 6, "z": 0, "type": "fence", "north": True, "tall": False},
+    {"x": 7, "y": 6, "z": 0, "type": "fence", "north": True, "tall": True}])))
+check("World remembers low fences in view (not tall ones)", list(w9.fences) == ["5,6,0"], str(w9.fences))
+# c21 s2 death: the agent kept stomping a crawler T0 had given up on (0 damage)
+c9, lg9 = _fz([_zz(1, 101.5, 200.5, prone=True)])
+g9 = R.fight_zombies(c9); a = next(g9)
+check("NO DAMAGE: a downed one in reach -> stomp", a[0]["op"] == "stomp", str(a))
+a = g9.send([{"status": "failed", "reason": "no_damage_target"}])
+check("...refused 'no_damage_target' -> walks away from it (west), logs it",
+      a[0]["op"] == "walk_to" and a[0]["x"] < 100 and lg9[-1][0] == "no_damage_target", str((a, lg9[-1:])))
+try:
+    a = g9.send([{"status": "completed"}]); res = a
+except StopIteration as e:
+    res = e.value
+check("...and leaves it alone after (no second stomp at it)",
+      not (isinstance(res, list) and res[0]["op"] == "stomp"), str(res))
 c9, lg9 = _fz([_zz(1, 107.5, 200.5, aware=False), _zz(2, 108.5, 201.5, aware=False),
                _zz(3, 108.5, 199.5, aware=False)])
 a = next(R.fight_zombies(c9))

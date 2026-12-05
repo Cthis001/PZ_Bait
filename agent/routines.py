@@ -14,6 +14,7 @@ vanilla timed actions, MP quirks) is entirely the bridge's job.
 from __future__ import annotations
 
 import math
+import os
 import time
 
 from world import INTENT_LEG, ZMAP_HOT, ZMAP_PASS, ZMAP_GROUP
@@ -881,7 +882,11 @@ def bait(ctx, z):
                 out = "hurt"
                 break
             if cur.get("prone") and cur["dist"] <= BAIT_ENGAGE:
-                yield [{"op": "stomp", "target": int(zid)}]
+                res = yield [{"op": "stomp", "target": int(zid)}]
+                if not ok(res) and "no_damage_target" in reason(res):
+                    out = "no_damage"
+                    yield from _leave_no_dmg(ctx, cur)
+                    break
             elif cur["dist"] <= BAIT_ENGAGE:
                 yield [{"op": "attack", "target": int(zid)}]
             else:
@@ -973,9 +978,56 @@ def hunt(ctx):
     return True
 
 
+# A/B (user, after c24): ZB_TACTIC=c15 runs the c15 tactics (no string-out, no
+# vault) with the later fixes (no-damage ban) kept; default 'vault' = current.
+TACTIC = os.environ.get("ZB_TACTIC", "vault")
 STRING_R = 15               # string_out: aware ones this close count
 STRING_N = 3                # a clump: the nearest and STRING_N - 1 others within BAIT_ISOLATE of it
+# c17 (20261205_021240): 20-tile legs lost the WHOLE clump (n 0 after 8 of 10 legs);
+# he walked back and drew it in together again. c18 (20261205_024208): 10-tile legs
+# kept it together behind him (shamblers keep pace with a walk). So: 20-tile legs
+# to break contact, then WAIT there facing back (STRING_WAIT polls, ~1 s): the ones
+# that lost him come on to where they last saw him, each at its own pace -- one at
+# a time into the window, where the bait / T0 take them.
 STRING_LEG, STRING_LEGS = 20, 4
+STRING_WAIT = 25
+# FENCE VAULT (user, after c20 -- "Fence vault"): c20 showed a clump that loses him
+# comes on TOGETHER. Over a low fence each one climbs on its own (single file, and
+# a vault often ends prone -- a ground hit). A chasing clump with a low fence within
+# VAULT_R, the clump on his side of it and the fence nearer him than them: climb it
+# (climb_fence), then wait on the far side facing it.
+VAULT_R = 8
+# c22 (20261205_105034): 3 vaults -> 1, 0, 3 kills (5 of 6 in a pack); walk legs rarely
+# one. Fences are the limit: remembered low ones (world.fences) up to VAULT_SEEK, if
+# away from the clump; climb_fence walks him to it (luautils.walkAdjFence).
+VAULT_SEEK = 20
+VAULT_HOLD = 40            # polls (~1 s) at the fence after a vault
+
+
+def _vault_fence(ctx, cx, cy):
+    """The low fence to climb away from a clump centred (cx, cy), or None."""
+    m = me(ctx)
+    best = None
+    ax, ay = m["x"] - cx, m["y"] - cy                      # away from the clump
+    seen = list(ctx.state["vision"].get("exits", [])) + list(getattr(ctx.world, "fences", {}).values())
+    for e in seen:
+        if e.get("type") != "fence" or e.get("tall") or e.get("z", int(m["z"])) != int(m["z"]):
+            continue
+        if e.get("north"):        # edge y = e.y, between rows y-1 and y
+            fx, fy, side_me, side_c = e["x"] + 0.5, e["y"], m["y"] - e["y"], cy - e["y"]
+        else:                     # edge x = e.x, between columns x-1 and x
+            fx, fy, side_me, side_c = e["x"], e["y"] + 0.5, m["x"] - e["x"], cx - e["x"]
+        if side_me * side_c <= 0:          # the clump is not on his side: crossing would not put it between
+            continue
+        dm = math.hypot(fx - m["x"], fy - m["y"])
+        if dm > VAULT_SEEK or dm >= math.hypot(fx - cx, fy - cy):
+            continue
+        # past VAULT_R (a remembered one, c22): only one that lies away from them
+        if dm > VAULT_R and (fx - m["x"]) * ax + (fy - m["y"]) * ay <= 0:
+            continue
+        if best is None or dm < best[0]:
+            best = (dm, e)
+    return best[1] if best else None
 STRING_EN = 2               # endurance moodle this or more: no string-out (walk legs still cost)
 
 
@@ -999,7 +1051,8 @@ def _clumped(zs):
 def string_out(ctx):
     """Walk (never run) away from a chasing clump, STRING_LEG a leg, until it is
     no longer one (strung out, or given up). Returns True when it walked."""
-    walked = False
+    walked = vaulted = False
+    cx = cy = 0.0
     for leg in range(STRING_LEGS):
         m = me(ctx)
         zs = _chasing(ctx)
@@ -1008,6 +1061,18 @@ def string_out(ctx):
         cx = sum(z["x"] for z in zs) / len(zs)
         cy = sum(z["y"] for z in zs) / len(zs)
         a = math.atan2(m["y"] - cy, m["x"] - cx)
+        f = _vault_fence(ctx, cx, cy)
+        if f is not None:
+            ctx.log("vault", leg=leg, n=len(zs), nearest=round(min(z["dist"] for z in zs), 1),
+                    fence=[f["x"], f["y"]], north=bool(f.get("north")))
+            res = yield [{"op": "climb_fence", "x": int(f["x"]), "y": int(f["y"]), "z": int(f.get("z", m["z"]))}]
+            ctx.log("vault_end", ok=ok(res), reason=reason(res))
+            walked = True
+            if ok(res):
+                # wait facing the fence: they come over one at a time
+                vaulted = True
+                cx, cy = (f["x"] + 0.5, f["y"]) if f.get("north") else (f["x"], f["y"] + 0.5)
+                break
         ctx.log("string_out", leg=leg, n=len(zs), nearest=round(min(z["dist"] for z in zs), 1))
         res = None
         for da in (0, 0.6, -0.6, 1.2, -1.2):
@@ -1021,12 +1086,67 @@ def string_out(ctx):
     if walked:
         zs = _chasing(ctx)
         ctx.log("string_out_end", n=len(zs), clumped=_clumped(zs))
+        if vaulted:
+            # HOLD AT THE FENCE: T0 takes each one as it comes over (stomps one that
+            # fell); leave when none is chasing any more or after VAULT_HOLD polls.
+            # c23 s2: T0's pair_close ran him off the fence mid-kill -- tell T0 to
+            # hold here (ZBB_Reflex HOLD), and release it after
+            m = me(ctx)
+            yield [{"op": "hold", "x": int(m["x"]), "y": int(m["y"]), "seconds": VAULT_HOLD + 5}]
+            polls = 0
+            try:
+                for polls in range(VAULT_HOLD):
+                    if me(ctx)["health"] < 50 or not _chasing(ctx):
+                        break
+                    yield [{"op": "face", "x": int(cx), "y": int(cy)}, {"op": "idle", "seconds": 1}]
+            finally:
+                ctx.log("vault_hold", polls=polls, n=len(_chasing(ctx)), hp=round(me(ctx)["health"]))
+            yield [{"op": "hold", "x": int(m["x"]), "y": int(m["y"]), "seconds": 0}]
+        elif not _clumped(zs):
+            out, polls = "none", 0
+            for polls in range(STRING_WAIT):
+                win = [z for z in ctx.state["vision"].get("zombies", [])
+                       if z["dist"] <= 10 and z.get("reach", True) and not z.get("prone")]
+                if win:
+                    out = "came"
+                    break
+                if me(ctx)["health"] < 50:
+                    out = "hurt"
+                    break
+                yield [{"op": "face", "x": int(cx), "y": int(cy)}, {"op": "idle", "seconds": 1}]
+            ctx.log("string_wait", outcome=out, polls=polls)
     return walked
 
 
 PREP_CALM = 12               # bandage prep only with none within this (window)
 APPROACH_FAILS = 3          # inched walks failing in a row: then one full walk (see fight_zombies)
 FIGHT_IDLE_S = 30            # nothing the fight can act on: it scores 0 this long (utility "fight_idle")
+
+
+# NO-DAMAGE TARGET (crowd c21 s2, death): T0 gave up on a crawler whose ground
+# hits did 0 and the stomp op now refuses it ("no_damage_target"). The fight
+# leaves it alone for NO_DMG_S and walks NO_DMG_STEP away from it (a crawler is slow).
+NO_DMG_S, NO_DMG_STEP = 120, 6
+
+
+def _no_dmg(ctx):
+    d = getattr(ctx, "no_dmg", None)
+    if d is None:
+        d = ctx.no_dmg = {}
+    now = time.time()
+    for k in [k for k, t in d.items() if t < now]:
+        del d[k]
+    return d
+
+
+def _leave_no_dmg(ctx, z):
+    _no_dmg(ctx)[z.get("id")] = time.time() + NO_DMG_S
+    m = me(ctx)
+    ax, ay = m["x"] - z["x"], m["y"] - z["y"]
+    n = math.hypot(ax, ay) or 1.0
+    ctx.log("no_damage_target", target=z.get("id"), dist=round(z["dist"], 1))
+    yield [{"op": "walk_to", "x": int(m["x"] + ax / n * NO_DMG_STEP), "y": int(m["y"] + ay / n * NO_DMG_STEP),
+            "z": int(m["z"])}]
 
 
 def fight_idle(ctx, why, **kw):
@@ -1047,9 +1167,10 @@ def fight_zombies(ctx):
         ctx.log("prep_bandages")
         made = yield from make_bandages(ctx)
         ctx.log("prep_bandages_end", ok=bool(made), n=bandage_count(ctx))
+    nd = _no_dmg(ctx)
     for _ in range(5):
         zs = [z for z in ctx.state["vision"].get("zombies", [])
-              if z["dist"] <= 10 and z.get("reach", True)]
+              if z["dist"] <= 10 and z.get("reach", True) and z.get("id") not in nd]
         if me(ctx)["health"] < 50:
             return True
         # STRING OUT (user, 2026-12-05: "When a pack chases ... he just needs to
@@ -1057,7 +1178,7 @@ def fight_zombies(ctx):
         # (20261205_014138_s1): a pack of 8, 4 chasing in a clump; 170 s of horde
         # flee -> bait / approach the clump -> horde flee, no kill. A chasing clump:
         # walk away in long legs until the lead is one or two with a gap behind.
-        if (yield from string_out(ctx)):
+        if TACTIC != "c15" and (yield from string_out(ctx)):
             continue
         if not zs:
             # CROWD LOOP c1 (20261204_105134_s1): the pack 10-30 off scored the
@@ -1129,6 +1250,10 @@ def fight_zombies(ctx):
         # a downed zombie: finish it (stomp / ground hit) before it gets up
         op = "stomp" if z.get("prone") else "attack"
         res = yield [{"op": op, "target": int(z["id"])}]
+        if not ok(res) and "no_damage_target" in reason(res):
+            yield from _leave_no_dmg(ctx, z)
+            nd = _no_dmg(ctx)
+            continue
         if not ok(res) and ("no_target" in reason(res) or "no_downed_target" in reason(res)):
             return True
     return True

@@ -671,6 +671,14 @@ IMPL.face = function(p, a)
     return nil, "completed"
 end
 
+-- see ZBB_Reflex HOLD
+IMPL.hold = function(p, a)
+    if not ZBB.Reflex then return nil, "failed", "no_reflex" end
+    if (a.seconds or 0) <= 0 then ZBB.Reflex.holdAt = nil
+    else ZBB.Reflex.holdAt = { x = a.x, y = a.y, untilMs = getTimestampMs() + a.seconds * 1000 } end
+    return nil, "completed"
+end
+
 -- ----------------------------------------------------------------- combat
 -- MELEE goes through IsoPlayer:pressedAttack() -> CombatManager.pressedAttack,
 -- the exact Java path a mouse click takes (javap, 42.22.2). It refuses unless
@@ -1078,6 +1086,9 @@ end
 IMPL.stomp = function(p, a)
     local z, d = nearestZombie(p, a.target, function(zz) return O.prone(zz) and (O.reach(p, zz)) end)
     if not z then return nil, "failed", "no_downed_target" end
+    -- see ZBB_Reflex NO-DAMAGE BAN: one whose ground hits do nothing is refused
+    local nb = ZBB.Reflex and ZBB.Reflex.noDmgBan and ZBB.Reflex.noDmgBan[z:getOnlineID()]
+    if nb and getTimestampMs() < nb then return nil, "failed", "no_damage_target" end
     if d > O.ENGAGE_RANGE + 1 then return nil, "failed", string.format("target_out_of_reach (%.1f tiles)", d) end
     local w = p:getPrimaryHandItem()
     local armed = w ~= nil and instanceof(w, "HandWeapon")
