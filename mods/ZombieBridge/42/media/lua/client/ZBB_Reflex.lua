@@ -328,6 +328,11 @@ R.STOMP_MISS_ROTATE = 3
 -- hits >= 1 and health unchanged): STOMP_ZERO_MAX landings in a row under
 -- STOMP_ZERO_DMG ban stomps at it for STOMP_FAIL_BAN_MS.
 R.STOMP_ZERO_DMG, R.STOMP_ZERO_MAX = 0.005, 4
+-- ZERO, TWICE (#44; validation 20261205_171249_s4 death: tired, 7 stomps on a crawler
+-- that took nothing with 3 others near, then flanked and bitten). A crawler (prone,
+-- not knocked down) takes 0 from every landed ground hit. STOMP_ZERO_HARD landings
+-- in a row under STOMP_ZERO_DMG (true zeros, not weak hits) give it up at once.
+R.STOMP_ZERO_HARD = 2
 -- WEAK, not just zero (trial t7, 20261203_224644_s1): four zombies died in 3
 -- stomps + the finisher (0.30-0.79 each); one (7827) took 23 -- 18 landings
 -- of 0.01-0.24, the body, lying against something. Under KILL_FOCUS a landing
@@ -1159,6 +1164,7 @@ function R.eval(p)
                         sa.miss, sa.mrow = 0, 0
                         local weakCut = (R.KILL_FOCUS or R.KILL_TECH) and R.STOMP_WEAK_DMG * (R.ENDUR_MULT[moodle(p, "ENDURANCE")] or 1) or R.STOMP_ZERO_DMG
                         if dmg and dmg < weakCut then sa.zero = (sa.zero or 0) + 1 else sa.zero = 0 end
+                        if dmg and dmg < R.STOMP_ZERO_DMG then sa.nil0 = (sa.nil0 or 0) + 1 else sa.nil0 = 0 end
                         if dmg and dmg >= good then
                             sa.best = sa.aim
                         elseif sa.best ~= nil then
@@ -1167,13 +1173,13 @@ function R.eval(p)
                     end
                     sa.lastDmg = dmg
                     R.stompAim[c.target] = sa
-                    if (sa.zero or 0) >= R.STOMP_ZERO_MAX then
+                    if (sa.zero or 0) >= R.STOMP_ZERO_MAX or (sa.nil0 or 0) >= R.STOMP_ZERO_HARD then
                         R.stompBan[c.target] = now() + R.STOMP_FAIL_BAN_MS
                         R.noDmgBan[c.target] = now() + R.NODMG_BAN_MS
                         R.pendingBack, R.backLeft = c.target, R.BACK_STEPS
                         R.stompAim[c.target] = nil
                         ZBB.State.event("reflex", { act = "give_up", why = "stomp_no_damage", target = c.target,
-                            landed = sa.zero })
+                            landed = sa.zero, zeros = sa.nil0 })
                     elseif sa.miss >= R.STOMP_MISSES and not R.KILL_FOCUS then
                         R.stompBan[c.target] = now() + R.STOMP_FAIL_BAN_MS
                         R.stompAim[c.target] = nil
@@ -1294,7 +1300,8 @@ function R.eval(p)
         local sx, sy, n = 0, 0, 0
         for _, z in ipairs(t.hList or {}) do sx, sy, n = sx + z:getX(), sy + z:getY(), n + 1 end
         if n > 0 then R.lookAt = { x = sx / n, y = sy / n } end
-        R.wasHorde, R.lookUntil = true, nil
+        if R.lookUntil then ZBB.State.event("reflex_end", { act = "look", outcome = "horde" }) end
+        R.wasHorde, R.lookUntil, R.looking = true, nil, false
     elseif R.wasHorde then
         R.wasHorde = false
         if R.HORDE_TACTIC == "look" and R.lookAt then

@@ -2218,6 +2218,24 @@ lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]")
 check("...strung out but health 40 -> flees", reval() == "flee")
 reset_reflex(zombies=_PACK, health=100)
 check("...strung out but unarmed -> flees", reval() == "flee")
+# #44 ZERO, TWICE: two landed ground hits that do 0 (a crawler) -> given up at once (was 4)
+def _stomp_landed(hp0, hp1):
+    lua.execute("""_ZOMBIES[1].getHealth = function() return %s end
+ZBB.Reflex.current = { kind = 'stomp', target = 1, zid = 1, zhp0 = %s, t = _MS - 500, why = 'test',
+    r = { status = 'completed', hits = 1 } }""" % (hp1, hp0))
+    reval()
+reset_reflex(zombies="{ _z(1.2, 0), _z(12, 3) }", inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; _ZOMBIES[1]._prone = true; ZBB.Reflex.noDmgBan = {}")
+_stomp_landed(1.0, 1.0)
+_b1 = lua.eval("ZBB.Reflex.noDmgBan[1] ~= nil")
+_stomp_landed(1.0, 1.0)
+check("ZERO TWICE (#44): 1st zero-damage landing -> kept on; 2nd -> given up (no-damage ban)",
+      not _b1 and lua.eval("ZBB.Reflex.noDmgBan[1] ~= nil"), str(_b1))
+reset_reflex(zombies="{ _z(1.2, 0), _z(12, 3) }", inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; _ZOMBIES[1]._prone = true; ZBB.Reflex.noDmgBan = {}")
+_stomp_landed(1.0, 1.0); _stomp_landed(1.0, 0.6); _stomp_landed(0.6, 0.6)
+check("...a damaging landing in between resets the count (0, 0.4, 0 -> still on it)",
+      not lua.eval("ZBB.Reflex.noDmgBan[1] ~= nil"))
 # #42 HORDE TACTIC n5: fit and armed, 4 coming 7-9 off -> no horde flee (orig: flee); 5 -> flee
 _FOUR = "{ _z(7, 0), _z(8, 1), _z(9, -1), _z(8, 2) }"
 for _tac, _want in (("orig", True), ("n5", False)):
@@ -2755,7 +2773,7 @@ for _ in range(6):
         n_st += 1
     lua.execute("if ZBB.Reflex.current then ZBB.Reflex.current.r.status = 'completed'; ZBB.Reflex.current.r.reason = 'stomp'; ZBB.Reflex.current.r.hits = 1 end")
     lua.execute("_MS = _MS + 2000")
-check("NO DAMAGE: 4 landed stomps that take no health -> the target is left alone", n_st == 4, str(n_st))
+check("NO DAMAGE: 2 landed stomps that take no health -> the target is left alone (#44, was 4)", n_st == 2, str(n_st))
 # user: on the waist, facing the head guess -- a clean miss means the head is behind: flip
 reset_reflex(zombies="{ _z(1.0, 0) }", health=100)
 lua.execute("ZBB.Reflex.KILL_FOCUS = true; _ZOMBIES[1]._prone = true; ZBB.Reflex.stomps = {}; ZBB.Reflex.stompBan = {}; ZBB.Reflex.noDmgBan = {}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.stompAim = {}")
