@@ -975,7 +975,7 @@ def main(argv=None):
     ap.add_argument("--pack-dist", type=int, default=15)
     ap.add_argument("--horde", default="orig", choices=("orig", "look", "n5"),
                     help="#42 A/B: horde tactic (ZBB_Reflex HORDE TACTIC; ZBB_Reflex LOOK BACK)")
-    ap.add_argument("--prep", default="orig", choices=("orig", "strip"),
+    ap.add_argument("--prep", default="strip", choices=("orig", "strip"),
                     help="#43 A/B: bandage prep before a fight (agent/routines.py PREP FROM A SHIRT)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)

@@ -1147,7 +1147,10 @@ PREP_CALM = 12               # bandage prep only with none within this (window)
 # bandage, no rag, no curtain in view: take off one worn cotton item and rip it
 # BEFORE the fight. Costs some bite cover (why worn clothes stayed on until now),
 # so at most once per PREP_STRIP_S.
-PREP = os.environ.get("ZB_PREP", "orig")
+# A/B 2026-12-06 (6 lives each): strip 4.3 kills per life, 8.0 health lost per life, 2
+# lives bled (both bandaged); orig 3.5 kills, 18.8 lost, 4 lives bled, 6 bleeds with
+# nothing to bandage. strip is the default.
+PREP = os.environ.get("ZB_PREP", "strip")
 PREP_STRIP_S = 600
 APPROACH_FAILS = 3          # inched walks failing in a row: then one full walk (see fight_zombies)
 FIGHT_IDLE_S = 30            # nothing the fight can act on: it scores 0 this long (utility "fight_idle")

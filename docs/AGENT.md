@@ -2289,6 +2289,34 @@ within 30 s of it. Lives with 1-2 horde flees took 7-11 kills; the one with 17 t
   ones. Live (`20261206_083712`): at most 2 zero-damage landings in a row on one target in
   every life (the c15 + stomp-reach validation had 3-4 in four of six lives).
 
+## Bandages before the pack (#43, 2026-12-06): rip a worn shirt
+
+10 of 30 crowd lives on 2026-12-05/06 bled; fresh characters carry no bandage, and the
+pre-fight prep only ran with a curtain in view (8 times in 30 lives). The c15 + stomp-reach s4
+death bled out with nothing to bandage.
+
+- **Option `strip`** (`agent/routines.py` PREP FROM A SHIRT, `run_session.py --prep`): calm (none
+  within 12), no clean bandage, no rag, no curtain in view -> take off one worn cotton item
+  (`strip`, outer layer first) and `rip` it before the fight. Once per 10 min after a success; a
+  try cut short by a flee is retried. The state now marks worn rippable cotton (`cotton`).
+- **Arms** (6 lives each, packs 5-9, bat, 9 min, Rosewood):
+
+  | | orig (`20261206_111811`) | strip (`20261206_095915`) |
+  |---|---|---|
+  | kills per life | 3.5 (6,0,3,4,3,5) | **4.3** (0,4,6,4,10,2) |
+  | deaths | 0 | 1 |
+  | health lost per life | 18.8 | **8.0** |
+  | lowest health | 27 | 59 (before the death) |
+  | lives that bled | 4 | 2 |
+  | bleeding with nothing to bandage (T0 rip / strip) | 6 | 0 |
+  | kills per engagement | 0.70 | 1.18 |
+
+  - Prep ran in all 6 strip lives: 1-5 bandages made in 5; life 1's try was cut short by a flee
+    (the retry fix came after it).
+  - The strip death (s6) was a drag-down: a horde flee ran into a pack, surrounded 5-6, 100 -> 0 in
+    ~15 s. No bleed was left open; the bandages played no part.
+- **Result:** more kills and less than half the health lost. **strip is the default.**
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie
