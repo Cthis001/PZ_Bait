@@ -1201,11 +1201,12 @@ def fight_zombies(ctx):
             and any(i.get("cotton") and i.get("in") == "worn" for i in ctx.state.get("inventory", []))
             and time.time() - getattr(ctx.world, "prep_strip_t", 0.0) >= PREP_STRIP_S
             and not any(z["dist"] <= PREP_CALM for z in ctx.state["vision"].get("zombies", []))):
-        ctx.world.prep_strip_t = time.time()
         ctx.log("prep_strip")
         res = yield [{"op": "strip"}]
         if ok(res):
             res = yield [{"op": "rip"}]
+        if ok(res):
+            ctx.world.prep_strip_t = time.time()     # cut short (a flee): the next calm moment tries again
         ctx.log("prep_strip_end", ok=ok(res), reason=reason(res), n=bandage_count(ctx))
     nd = _no_dmg(ctx)
     for _ in range(5):
