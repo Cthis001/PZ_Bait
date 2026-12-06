@@ -1595,34 +1595,6 @@ c9, lg9 = _fz([_zz(1, 107.5, 200.5, aware=True), _zz(2, 108.5, 201.5, aware=True
 c9.state["self"]["moodles"] = {"ENDURANCE": 2}
 a = next(R.fight_zombies(c9))
 check("...tired (endurance 2) -> no string-out legs", not any(k == "string_out" for k, _ in lg9), str((a, lg9)))
-# #42 HORDE LOOK (ZB_HORDE=look): after a T0 horde leg, wait facing the pack, not approach
-R.HORDE = "look"
-c9, lg9 = _fz([])
-c9.state["vision"]["far"] = [_zz(1, 120.5, 200.5, aware=True), _zz(2, 121.5, 201.5, aware=True)]
-c9.world.last_horde = time.time()
-g9 = R.fight_zombies(c9); a = next(g9)
-check("HORDE LOOK: horde leg just ended, pack 20 east, none in the window -> face it and idle (no approach)",
-      a[0]["op"] == "face" and a[0]["x"] == 121 and a[1]["op"] == "idle"
-      and not any(k == "approach" for k, _ in lg9), str((a, lg9)))
-c9.state["vision"]["zombies"] = [_zz(1, 108.5, 200.5, aware=True)]
-a = g9.send([{"status": "completed"}, {"status": "completed"}])
-check("...one comes into the window -> horde_look 'came', then the fight goes on (bait it)",
-      any(k == "horde_look" and kw["outcome"] == "came" for k, kw in lg9) and any(k == "bait" for k, _ in lg9), str((a, lg9)))
-g9.close()
-c9, lg9 = _fz([])
-c9.state["vision"]["far"] = [_zz(1, 120.5, 200.5, aware=True)]
-c9.world.last_horde = time.time() - R.HORDE_LOOK_RECENT - 1
-a = next(R.fight_zombies(c9))
-check("...no recent horde leg -> approach as before", any(k == "approach" for k, _ in lg9) and a[0]["op"] == "walk_to",
-      str((a, lg9)))
-R.HORDE = "orig"
-c9, lg9 = _fz([])
-c9.state["vision"]["far"] = [_zz(1, 120.5, 200.5, aware=True)]
-c9.world.last_horde = time.time()
-a = next(R.fight_zombies(c9))
-check("...ZB_HORDE=orig -> approach even right after a horde leg", any(k == "approach" for k, _ in lg9), str((a, lg9)))
-w9 = World(); w9.observe(dict(base_state(), events=[{"t": "reflex", "act": "flee", "why": "horde"}]))
-check("World notes a T0 horde flee (last_horde)", w9.last_horde > 0)
 check("hot(): a container by 6 remembered (out of view) is hot",
       R.hot(ctx, {"x": 131, "y": 200, "z": 0}) and not R.hot(ctx, {"x": 70, "y": 200, "z": 0}))
 

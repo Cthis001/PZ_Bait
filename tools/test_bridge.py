@@ -1754,7 +1754,7 @@ def reset_reflex(zombies="{}", inv="{}", health=100, moods="{}", prim="nil"):
 ZBB.Reflex.current = nil; ZBB.Reflex.lastTry = {{}}; ZBB.Reflex.closeSince = nil; ZBB.Reflex.fleeBad = {{}}
 ZBB.Reflex.hpHist = {{}}; ZBB.Reflex.swingFails = 0; ZBB.Reflex.hits = {{}}; ZBB.Reflex.lastHealth = nil
 ZBB.Reflex.futile = {{}}; ZBB.Reflex.fightBan = {{}}; ZBB.Reflex.hitSince = nil; ZBB.Reflex.refusedUntil = {{}}
-ZBB.Reflex.hordeUntil = nil; ZBB.Reflex.stompAim = {{}}; ZBB.Reflex.shoveNoKd = {{}}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.miss = {{}}
+ZBB.Reflex.hordeUntil = nil; ZBB.Reflex.lookUntil = nil; ZBB.Reflex.looking = false; ZBB.Reflex.wasHorde = false; ZBB.Reflex.stompAim = {{}}; ZBB.Reflex.shoveNoKd = {{}}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.miss = {{}}
 _PLAYER.getSurroundingAttackingZombies = nil; _PLAYER.hasHitReaction = function() return false end
 _RUN = nil; _SPRINT = nil
 _ZOMBIES = {zombies}; _INV = {inv}; _HEALTH = {health}; _MOODS = {moods}; _PRIM = {prim}; _PARTS = {{}}
@@ -2233,6 +2233,37 @@ check("...n5: 5 coming -> horde flee", reval() == "flee")
 reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=60)
 lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.HORDE_TACTIC = 'n5'")
 check("...n5 but health 60 (not fit) -> 4 is a horde again", reval() == "flee")
+lua.execute("ZBB.Reflex.HORDE_TACTIC = 'orig'")
+# #42 LOOK BACK: horde mode ends (pack 20+ off) -> stand facing it, the agent's commands held
+for _tac in ("look", "orig"):
+    reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=100)
+    lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.lastFleeEnd = nil; ZBB.Reflex.HORDE_TACTIC = '%s'" % _tac)
+    _k1 = reval()
+    lua.execute("""for i, z in ipairs(_ZOMBIES) do local x0, y0 = z.getX(), z.getY()
+        z.getX = function() return x0 + 14 end end
+        _MS = _MS + 11000; ZBB.Reflex.current = nil; ZBB.Reflex.lastFleeEnd = nil""")
+    _k2 = reval()
+    if _tac == "look":
+        check("LOOK BACK: horde flee, then the pack 21+ off and horde mode over -> 'look' (agent held)",
+              _k1 == "flee" and _k2 == "look" and lua.eval("ZBB.Reflex.emergency()"), str((_k1, _k2)))
+        _k3 = reval()
+        check("...still looking next tick", _k3 == "look", str(_k3))
+        lua.execute("_ZOMBIES[1].getX = function() return _PLAYER:getX() + 6 end")
+        _k4 = reval()
+        check("...one comes within 8 -> the look ends ('came'), agent free again",
+              _k4 != "look" and not lua.eval("ZBB.Reflex.lookUntil") and not lua.eval("ZBB.Reflex.looking"), str(_k4))
+    else:
+        check("...HORDE_TACTIC orig: no look after the horde", _k1 == "flee" and _k2 != "look"
+              and not lua.eval("ZBB.Reflex.lookUntil"), str((_k1, _k2)))
+reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.lastFleeEnd = nil; ZBB.Reflex.HORDE_TACTIC = 'look'")
+reval()
+lua.execute("""for i, z in ipairs(_ZOMBIES) do local x0 = z.getX(); z.getX = function() return x0 + 14 end end
+    _MS = _MS + 11000; ZBB.Reflex.current = nil; ZBB.Reflex.lastFleeEnd = nil""")
+reval()
+lua.execute("_MS = _MS + 21000")
+_k = reval()
+check("...LOOK_MS passes with none coming -> the look ends ('timeout')", _k != "look" and not lua.eval("ZBB.Reflex.looking"), str(_k))
 lua.execute("ZBB.Reflex.HORDE_TACTIC = 'orig'")
 # crowd-death loop (2026-12-02): jog legs let a group close (41% of legs), sprint legs open it 3.6 tiles
 reset_reflex(zombies="{ _z(-7, 0), _z(-8, 1), _z(-9, -1), _z(-8, 2) }", health=100)

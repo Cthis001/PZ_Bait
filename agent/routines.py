@@ -1140,45 +1140,6 @@ def string_out(ctx):
     return walked
 
 
-# HORDE LOOK (#42, A/B arm ZB_HORDE=look). The c15 + stomp-reach validation: the T0
-# horde flee fired every 13-40 s in the worst lives and 1 of 43 had a kill within
-# 30 s. After each leg the fight walked straight back toward the pack (approach)
-# and drew it in bunched again. Instead, with a horde leg within HORDE_LOOK_RECENT s
-# and none in the window: stand facing the pack up to HORDE_LOOK_WAIT polls (~1 s),
-# so the ones that come arrive at their own pace (T0's pick-off takes the leaders).
-HORDE = os.environ.get("ZB_HORDE", "orig")
-HORDE_LOOK_RECENT, HORDE_LOOK_WAIT = 10, 20
-
-
-def horde_look(ctx):
-    """After a recent T0 horde leg, wait facing the pack. True when it waited."""
-    if HORDE != "look" or time.time() - getattr(ctx.world, "last_horde", 0.0) > HORDE_LOOK_RECENT:
-        return False
-    m = me(ctx)
-    far = [z for z in ctx.state["vision"].get("far", []) if z.get("z", int(m["z"])) == int(m["z"])]
-    if not far or m["health"] < 50:
-        return False
-    cx = sum(z["x"] for z in far) / len(far)
-    cy = sum(z["y"] for z in far) / len(far)
-    ctx.world.last_horde = 0.0            # one wait per leg
-    out, polls = "timeout", 0
-    for polls in range(HORDE_LOOK_WAIT):
-        win = [z for z in ctx.state["vision"].get("zombies", [])
-               if z["dist"] <= 10 and z.get("reach", True) and not z.get("prone")]
-        if win:
-            out = "came"
-            break
-        if me(ctx)["health"] < 50:
-            out = "hurt"
-            break
-        if getattr(ctx.world, "last_horde", 0.0):
-            out = "horde"
-            break
-        yield [{"op": "face", "x": int(cx), "y": int(cy)}, {"op": "idle", "seconds": 1}]
-    ctx.log("horde_look", outcome=out, polls=polls, n=len(far))
-    return True
-
-
 PREP_CALM = 12               # bandage prep only with none within this (window)
 APPROACH_FAILS = 3          # inched walks failing in a row: then one full walk (see fight_zombies)
 FIGHT_IDLE_S = 30            # nothing the fight can act on: it scores 0 this long (utility "fight_idle")
@@ -1242,8 +1203,6 @@ def fight_zombies(ctx):
         # flee -> bait / approach the clump -> horde flee, no kill. A chasing clump:
         # walk away in long legs until the lead is one or two with a gap behind.
         if TACTIC != "c15" and (yield from string_out(ctx)):
-            continue
-        if not zs and (yield from horde_look(ctx)):
             continue
         if not zs:
             # CROWD LOOP c1 (20261204_105134_s1): the pack 10-30 off scored the

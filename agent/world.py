@@ -76,7 +76,6 @@ class World:
         # >= EVADE_DIST tiles past it before resuming any task.
         self.chase: dict | None = None
         self.last_flee = 0.0                     # a T0 flee or a flee_area goal (only then is it a CHASE)
-        self.last_horde = 0.0                    # a T0 horde flee (routines HORDE_LOOK)
         # where Tom DIED: his body keeps what he carried (lost_on_death in the
         # ledger) -- the weapon and bandages a fresh, unarmed Tom needs most
         self.graves: list[dict] = []
@@ -108,9 +107,6 @@ class World:
             self._alive_at = {"x": me["x"], "y": me["y"], "z": int(me.get("z", 0))}
         if any(e.get("t") == "reflex" and e.get("act") == "flee" for e in st.get("events", [])):
             self.last_flee = now
-        if any(e.get("t") == "reflex" and e.get("act") == "flee" and e.get("why") == "horde"
-               for e in st.get("events", [])):
-            self.last_horde = now
         chasers = [z for z in st["vision"].get("zombies", []) if z.get("aware")]
         if me.get("dead"):
             if self._alive_at:

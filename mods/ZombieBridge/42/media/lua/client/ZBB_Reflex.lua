@@ -286,11 +286,17 @@ R.HORDE_RADIUS, R.HORDE_N, R.HORDE_N_ARMED = 12, 3, 4
 -- in the worst lives, and only 1 of 43 had a kill in the 30 s after it; lives with
 -- 1-2 horde flees took 7-11 kills, the one with 17 took 1. Autorun cfg horde_tactic:
 --   orig  as above
---   look  the agent waits facing back after a horde leg (agent/routines.py HORDE_LOOK)
+--   look  LOOK BACK: when horde mode ends (fit and armed), stand facing where the
+--         pack was for up to LOOK_MS, so the ones that come arrive at their own pace
+--         (pick-off / the fight take the leaders) instead of the agent walking back
+--         into the bunch. Ends when one is within LOOK_CAME, on any T0 want, hurt
+--         or tired. An emergency kind: the agent's commands wait meanwhile.
 --   n5    fit and armed (health >= HORDE_FIT_HP, endurance moodle < PICK_ENDUR, no
 --         open wound): the horde needs HORDE_N_FIT; pair_close / crowd still guard
 R.HORDE_TACTIC = "orig"
 R.HORDE_N_FIT, R.HORDE_FIT_HP = 5, 70
+R.LOOK_MS, R.LOOK_CAME = 20000, 8
+R.lookUntil, R.lookAt, R.wasHorde, R.looking = nil, nil, false, false
 -- armed 7 -> 4 (crowd c9 s2, 20261204_175605_s2 death 2: a pack of 6 came on
 -- bunched, under 7 he stood and swung -- near 1 -> 4 in 10 s -- and fled at 4
 -- near and 0.5 tiles, dead 20 s later. User: "When a pack chases it isn't a bad
@@ -420,6 +426,7 @@ local TERMINAL = { completed = 1, failed = 1, rejected = 1, aborted = 1, not_imp
 
 function R.emergency()
     local c = R.current
+    if R.looking and R.lookUntil and getTimestampMs() < R.lookUntil then return true end   -- LOOK BACK
     return c ~= nil and R.EMERGENCY[c.kind] == true and not TERMINAL[c.r.status]
 end
 
@@ -1282,6 +1289,19 @@ function R.eval(p)
     local hordeOn = R.hordeUntil ~= nil and now() < R.hordeUntil
         and t.horde > holdMin
     t.hordeFlee = hordeOn
+    -- LOOK BACK (HORDE TACTIC look): note where the pack is; arm the look when horde mode ends
+    if hordeOn then
+        local sx, sy, n = 0, 0, 0
+        for _, z in ipairs(t.hList or {}) do sx, sy, n = sx + z:getX(), sy + z:getY(), n + 1 end
+        if n > 0 then R.lookAt = { x = sx / n, y = sy / n } end
+        R.wasHorde, R.lookUntil = true, nil
+    elseif R.wasHorde then
+        R.wasHorde = false
+        if R.HORDE_TACTIC == "look" and R.lookAt then
+            R.lookUntil = now() + R.LOOK_MS
+            ZBB.State.event("reflex", { act = "look", why = "horde_ended", n = t.horde })
+        end
+    end
     if hordeOn then R.pendingSide, R.pendingBack = nil, nil end
 
     -- 0. FOOTWORK (user). A zombie starting its attack on Tom: step out of it.
@@ -1599,6 +1619,28 @@ function R.eval(p)
         -- The caps keep the target the reflex meant.
         plainTarget = args and args.target
         if want == "attack" or want == "stomp" then args = { op = want, aim = args and args.aim } else want = nil end
+    end
+    -- LOOK BACK (HORDE TACTIC look): nothing wanted, horde mode just ended
+    if R.lookUntil then
+        local fit = armed(p) and hp >= R.PICK_HP and moodle(p, "ENDURANCE") < R.PICK_ENDUR and not bleeding(p)
+        local out = nil
+        if want then out = "reflex"
+        elseif now() >= R.lookUntil then out = "timeout"
+        elseif not fit then out = "unfit"
+        elseif t.seen > 0 and t.dmin <= R.LOOK_CAME then out = "came" end
+        if out then
+            R.lookUntil, R.looking = nil, false
+            ZBB.State.event("reflex_end", { act = "look", outcome = out, dmin = t.seen > 0 and math.floor(t.dmin * 10 + 0.5) / 10 or nil })
+        elseif not (c and not TERMINAL[c.r.status]) and not R.swinging(p) then
+            -- stand still facing the pack; R.emergency() holds the agent's commands meanwhile
+            if not R.looking then
+                R.looking = true
+                ZBB.Cmd.preemptAgent(p, "reflex:look")
+                pcall(function() ISTimedActionQueue.clear(p) end)
+            end
+            pcall(function() p:faceLocation(R.lookAt.x, R.lookAt.y) end)
+            return "look"
+        end
     end
     if want then
         -- already doing exactly this emergency: let it finish
