@@ -281,6 +281,29 @@ R.FOOTWORK = { sidestep = true, back_off = true, dodge = true, line_up = true }
 -- unarmed 5 -> 3 (night_open 20261130_121828_s1: 5 deaths; unarmed, 3-4 closing
 -- while he shoved and stomped took him 100 -> 0 in ~30 s, under the old 5)
 R.HORDE_RADIUS, R.HORDE_N, R.HORDE_N_ARMED = 12, 3, 4
+-- HORDE TACTIC (#42, 2026-12-06): in the c15 + stomp-reach 6-life validation the
+-- horde flee fired at exactly 4 (the armed threshold) 42 of 43 times, every 13-40 s
+-- in the worst lives, and only 1 of 43 had a kill in the 30 s after it; lives with
+-- 1-2 horde flees took 7-11 kills, the one with 17 took 1. Autorun cfg horde_tactic:
+--   orig  as above
+--   look  LOOK BACK: when horde mode ends (fit and armed), stand facing where the
+--         pack was for up to LOOK_MS, so the ones that come arrive at their own pace
+--         (pick-off / the fight take the leaders) instead of the agent walking back
+--         into the bunch. Ends when one is within LOOK_CAME, on any T0 want, hurt
+--         or tired. An emergency kind: the agent's commands wait meanwhile.
+--   n5    fit and armed (health >= HORDE_FIT_HP, endurance moodle < PICK_ENDUR, no
+--         open wound): the horde needs HORDE_N_FIT; pair_close / crowd still guard
+-- A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min): kills per life orig 4.0 (5.3 the
+-- day before), look 3.5, n5 3.8; deaths 0 / 0 / 1; health lost per life 18.1 / 0.3 / 13.3
+-- (look: every life ended >= 98). A second look arm with the look state fixed
+-- (20261206_083712): 2.3 kills per life, 79 of 124 looks ended in a new horde -- standing
+-- still lets the pack close in bunched again. Look over 12 lives: 2.9 kills, 0 deaths,
+-- 0.8 health lost; orig over 12: 4.7 kills, 1 death, 25 health lost. Threats left alive
+-- come first (user, 2026-12-06), so orig stays the default; look and n5 stay selectable.
+R.HORDE_TACTIC = "orig"
+R.HORDE_N_FIT, R.HORDE_FIT_HP = 5, 70
+R.LOOK_MS, R.LOOK_CAME = 20000, 8
+R.lookUntil, R.lookAt, R.wasHorde, R.looking = nil, nil, false, false
 -- armed 7 -> 4 (crowd c9 s2, 20261204_175605_s2 death 2: a pack of 6 came on
 -- bunched, under 7 he stood and swung -- near 1 -> 4 in 10 s -- and fled at 4
 -- near and 0.5 tiles, dead 20 s later. User: "When a pack chases it isn't a bad
@@ -312,6 +335,11 @@ R.STOMP_MISS_ROTATE = 3
 -- hits >= 1 and health unchanged): STOMP_ZERO_MAX landings in a row under
 -- STOMP_ZERO_DMG ban stomps at it for STOMP_FAIL_BAN_MS.
 R.STOMP_ZERO_DMG, R.STOMP_ZERO_MAX = 0.005, 4
+-- ZERO, TWICE (#44; validation 20261205_171249_s4 death: tired, 7 stomps on a crawler
+-- that took nothing with 3 others near, then flanked and bitten). A crawler (prone,
+-- not knocked down) takes 0 from every landed ground hit. STOMP_ZERO_HARD landings
+-- in a row under STOMP_ZERO_DMG (true zeros, not weak hits) give it up at once.
+R.STOMP_ZERO_HARD = 2
 -- WEAK, not just zero (trial t7, 20261203_224644_s1): four zombies died in 3
 -- stomps + the finisher (0.30-0.79 each); one (7827) took 23 -- 18 landings
 -- of 0.01-0.24, the body, lying against something. Under KILL_FOCUS a landing
@@ -410,6 +438,7 @@ local TERMINAL = { completed = 1, failed = 1, rejected = 1, aborted = 1, not_imp
 
 function R.emergency()
     local c = R.current
+    if R.looking and R.lookUntil and getTimestampMs() < R.lookUntil then return true end   -- LOOK BACK
     return c ~= nil and R.EMERGENCY[c.kind] == true and not TERMINAL[c.r.status]
 end
 
@@ -1142,6 +1171,7 @@ function R.eval(p)
                         sa.miss, sa.mrow = 0, 0
                         local weakCut = (R.KILL_FOCUS or R.KILL_TECH) and R.STOMP_WEAK_DMG * (R.ENDUR_MULT[moodle(p, "ENDURANCE")] or 1) or R.STOMP_ZERO_DMG
                         if dmg and dmg < weakCut then sa.zero = (sa.zero or 0) + 1 else sa.zero = 0 end
+                        if dmg and dmg < R.STOMP_ZERO_DMG then sa.nil0 = (sa.nil0 or 0) + 1 else sa.nil0 = 0 end
                         if dmg and dmg >= good then
                             sa.best = sa.aim
                         elseif sa.best ~= nil then
@@ -1150,13 +1180,13 @@ function R.eval(p)
                     end
                     sa.lastDmg = dmg
                     R.stompAim[c.target] = sa
-                    if (sa.zero or 0) >= R.STOMP_ZERO_MAX then
+                    if (sa.zero or 0) >= R.STOMP_ZERO_MAX or (sa.nil0 or 0) >= R.STOMP_ZERO_HARD then
                         R.stompBan[c.target] = now() + R.STOMP_FAIL_BAN_MS
                         R.noDmgBan[c.target] = now() + R.NODMG_BAN_MS
                         R.pendingBack, R.backLeft = c.target, R.BACK_STEPS
                         R.stompAim[c.target] = nil
                         ZBB.State.event("reflex", { act = "give_up", why = "stomp_no_damage", target = c.target,
-                            landed = sa.zero })
+                            landed = sa.zero, zeros = sa.nil0 })
                     elseif sa.miss >= R.STOMP_MISSES and not R.KILL_FOCUS then
                         R.stompBan[c.target] = now() + R.STOMP_FAIL_BAN_MS
                         R.stompAim[c.target] = nil
@@ -1253,6 +1283,10 @@ function R.eval(p)
 
     -- HORDE: see HORDE_N. Decided before footwork and fights -- it overrides both.
     local hordeN = R.KILL_FOCUS and R.FOCUS_FLEE_N or (armed(p) and R.HORDE_N_ARMED or R.HORDE_N)
+    if R.HORDE_TACTIC == "n5" and not R.KILL_FOCUS and armed(p) and hp >= R.HORDE_FIT_HP
+        and moodle(p, "ENDURANCE") < R.PICK_ENDUR and not bleeding(p) then
+        hordeN = R.HORDE_N_FIT
+    end
     if t.horde >= hordeN then
         if not (R.hordeUntil and now() < R.hordeUntil) then
             ZBB.State.event("reflex", { act = "horde", n = t.horde, armed = armed(p) })
@@ -1268,6 +1302,20 @@ function R.eval(p)
     local hordeOn = R.hordeUntil ~= nil and now() < R.hordeUntil
         and t.horde > holdMin
     t.hordeFlee = hordeOn
+    -- LOOK BACK (HORDE TACTIC look): note where the pack is; arm the look when horde mode ends
+    if hordeOn then
+        local sx, sy, n = 0, 0, 0
+        for _, z in ipairs(t.hList or {}) do sx, sy, n = sx + z:getX(), sy + z:getY(), n + 1 end
+        if n > 0 then R.lookAt = { x = sx / n, y = sy / n } end
+        if R.lookUntil then ZBB.State.event("reflex_end", { act = "look", outcome = "horde" }) end
+        R.wasHorde, R.lookUntil, R.looking = true, nil, false
+    elseif R.wasHorde then
+        R.wasHorde = false
+        if R.HORDE_TACTIC == "look" and R.lookAt then
+            R.lookUntil = now() + R.LOOK_MS
+            ZBB.State.event("reflex", { act = "look", why = "horde_ended", n = t.horde })
+        end
+    end
     if hordeOn then R.pendingSide, R.pendingBack = nil, nil end
 
     -- 0. FOOTWORK (user). A zombie starting its attack on Tom: step out of it.
@@ -1585,6 +1633,28 @@ function R.eval(p)
         -- The caps keep the target the reflex meant.
         plainTarget = args and args.target
         if want == "attack" or want == "stomp" then args = { op = want, aim = args and args.aim } else want = nil end
+    end
+    -- LOOK BACK (HORDE TACTIC look): nothing wanted, horde mode just ended
+    if R.lookUntil then
+        local fit = armed(p) and hp >= R.PICK_HP and moodle(p, "ENDURANCE") < R.PICK_ENDUR and not bleeding(p)
+        local out = nil
+        if want then out = "reflex"
+        elseif now() >= R.lookUntil then out = "timeout"
+        elseif not fit then out = "unfit"
+        elseif t.seen > 0 and t.dmin <= R.LOOK_CAME then out = "came" end
+        if out then
+            R.lookUntil, R.looking = nil, false
+            ZBB.State.event("reflex_end", { act = "look", outcome = out, dmin = t.seen > 0 and math.floor(t.dmin * 10 + 0.5) / 10 or nil })
+        elseif not (c and not TERMINAL[c.r.status]) and not R.swinging(p) then
+            -- stand still facing the pack; R.emergency() holds the agent's commands meanwhile
+            if not R.looking then
+                R.looking = true
+                ZBB.Cmd.preemptAgent(p, "reflex:look")
+                pcall(function() ISTimedActionQueue.clear(p) end)
+            end
+            pcall(function() p:faceLocation(R.lookAt.x, R.lookAt.y) end)
+            return "look"
+        end
     end
     if want then
         -- already doing exactly this emergency: let it finish

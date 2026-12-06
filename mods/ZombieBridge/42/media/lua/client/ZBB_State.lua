@@ -249,6 +249,11 @@ local function putInventory(p)
             if ZBB.Ops and ZBB.Ops.cleanBandage and not ZBB.Ops.cleanBandage(it) then a.dirty = true end
         end
         if where ~= "worn" and ZBB.Ops and ZBB.Ops.ragSource and ZBB.Ops.ragSource(it) then a.rag = true end
+        -- worn cotton the strip op could take off and rip (#43 prep)
+        if where == "worn" then
+            local okC, cot = pcall(function() return it:hasTag(ItemTag.RIP_CLOTHING_COTTON) end)
+            if okC and cot then a.cotton = true end
+        end
         -- litres of drinkable water: getWeight() does not show a bottle's
         -- contents (live: a full bottle read 0.10), so report them directly
         if ZBB.Ops and ZBB.Ops.waterIn then
@@ -288,6 +293,7 @@ local function putInventory(p)
         if a.bandage then put(',"bandage":true') end
         if a.dirty then put(',"dirty":true') end
         if a.rag then put(',"rag":true') end
+        if a.cotton then put(',"cotton":true') end
         if a.water then put(',"water":') put(num(a.water)) end
         if a.bag then put(',"bag":true') end
         if a.where ~= "inv" then put(',"in":') put(q(a.where)) end

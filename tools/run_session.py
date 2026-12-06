@@ -461,6 +461,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         "bridge": "1" if args.bridge else "0",
         "reflex": "1" if args.reflex else "0",
         "kill_focus": "1" if args.kill_focus else "0",
+        "horde_tactic": args.horde,
         **({"reflex_test_thirst": args.reflex_test_stats, "reflex_test_hunger": args.reflex_test_stats}
            if args.reflex_test_stats is not None else {}),
         "host": args.host, "port": args.port, "user": args.user,
@@ -972,6 +973,10 @@ def main(argv=None):
                     help="CROWD LOOP: a pack of MIN..MAX zombies --pack-dist off each life, "
                          "a new one once the area is quiet (needs --clear-zombies)")
     ap.add_argument("--pack-dist", type=int, default=15)
+    ap.add_argument("--horde", default="orig", choices=("orig", "look", "n5"),
+                    help="#42 A/B: horde tactic (ZBB_Reflex HORDE TACTIC; ZBB_Reflex LOOK BACK)")
+    ap.add_argument("--prep", default="orig", choices=("orig", "strip"),
+                    help="#43 A/B: bandage prep before a fight (agent/routines.py PREP FROM A SHIRT)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -981,6 +986,8 @@ def main(argv=None):
         ap.error("--give needs --clear-zombies (it rides on the per-life clear)")
     if args.kill_focus:
         os.environ["ZB_KILL_FOCUS"] = "1"        # the --during agent inherits it
+    os.environ["ZB_HORDE"] = args.horde          # the --during agent inherits it
+    os.environ["ZB_PREP"] = args.prep
     if not preflight(args):
         return 2
     if args.dry_run:

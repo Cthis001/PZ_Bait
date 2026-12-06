@@ -1141,6 +1141,14 @@ def string_out(ctx):
 
 
 PREP_CALM = 12               # bandage prep only with none within this (window)
+# PREP FROM A SHIRT (#43, A/B arm ZB_PREP=strip). c15 + stomp-reach validation s4
+# death: bitten in a flank, 98 -> 0 in 37 s, no bandage carried; the T0 rip and strip
+# came too late, under attack. 10 of 30 crowd lives on 2026-12-05/06 bled. Calm, no
+# bandage, no rag, no curtain in view: take off one worn cotton item and rip it
+# BEFORE the fight. Costs some bite cover (why worn clothes stayed on until now),
+# so at most once per PREP_STRIP_S.
+PREP = os.environ.get("ZB_PREP", "orig")
+PREP_STRIP_S = 600
 APPROACH_FAILS = 3          # inched walks failing in a row: then one full walk (see fight_zombies)
 FIGHT_IDLE_S = 30            # nothing the fight can act on: it scores 0 this long (utility "fight_idle")
 
@@ -1189,6 +1197,16 @@ def fight_zombies(ctx):
         ctx.log("prep_bandages")
         made = yield from make_bandages(ctx)
         ctx.log("prep_bandages_end", ok=bool(made), n=bandage_count(ctx))
+    elif (PREP == "strip" and bandage_count(ctx) == 0 and rag_count(ctx) == 0
+            and any(i.get("cotton") and i.get("in") == "worn" for i in ctx.state.get("inventory", []))
+            and time.time() - getattr(ctx.world, "prep_strip_t", 0.0) >= PREP_STRIP_S
+            and not any(z["dist"] <= PREP_CALM for z in ctx.state["vision"].get("zombies", []))):
+        ctx.world.prep_strip_t = time.time()
+        ctx.log("prep_strip")
+        res = yield [{"op": "strip"}]
+        if ok(res):
+            res = yield [{"op": "rip"}]
+        ctx.log("prep_strip_end", ok=ok(res), reason=reason(res), n=bandage_count(ctx))
     nd = _no_dmg(ctx)
     for _ in range(5):
         # given up (bait_skipped) and not within reach: as if not there
