@@ -419,7 +419,8 @@ end
 -- len =, nodes = } or nil (target unloaded, or not found within the budget).
 -- near: end on any square within this many steps (Manhattan) of the target --
 -- a container's own square is usually solid (a counter), so a search ends next to it.
-function O.route(p, tx, ty, zz, fenceCost, near)
+-- goal(x, y): with near, end only on a square within near that it accepts (see approach).
+function O.route(p, tx, ty, zz, fenceCost, near, goal)
     near = near or 0
     local cell = getCell()
     local sx, sy = math.floor(p:getX()), math.floor(p:getY())
@@ -467,7 +468,9 @@ function O.route(p, tx, ty, zz, fenceCost, near)
         if not closed[k] then
             closed[k] = true
             nodes = nodes + 1
-            if math.abs(n.x - tx) + math.abs(n.y - ty) <= near then found = true; goalKey = k; break end
+            if math.abs(n.x - tx) + math.abs(n.y - ty) <= near and (not goal or goal(n.x, n.y)) then
+                found = true; goalKey = k; break
+            end
             if nodes >= O.ROUTE_MAX_NODES then break end
             local a = cell:getGridSquare(n.x, n.y, zz)
             if a then
@@ -564,6 +567,50 @@ function O.routeFor(p, a)
     if #out < 2 then return nil end
     O.lastRoute.legs = #out
     pcall(function() ZBB.State.event("route", { legs = #out, len = rt.len, nodes = rt.nodes, direct = man, op = a.op }) end)
+    return out, rt
+end
+
+-- FURNITURE (live 20261205_122849_s2, docs/AGENT.md "Walking round furniture"):
+-- a bait "go" walk_to the zombie's own square, the zombie behind a couch, was
+-- "stopped" in ~0.5 s every time and Tom never moved. ISWalkToTimedAction.update
+-- forceStops when PathFindBehavior2.update returns Failed (javap 42.22.2): the
+-- game's path to that square failed, and routeFor leaves any walk with a zombie
+-- within ROUTE_THREAT to the game. An ENGAGE walk (walk_to adj, or a target Tom
+-- cannot stand on) instead goes to a STANDABLE square within adj (Chebyshev) of
+-- the target, routed by Tom's own A* -- edgeCost refuses a square that is not
+-- isFree(false), which is false on solid / solidtrans (couch, table, counter)
+-- and no-floor squares (javap 42.22.2) -- so the way goes round the furniture.
+--- Waypoint squares to there; {} = already there; nil, why when there is no
+-- way ("no_route") or the target is not loaded / on another floor.
+function O.approach(p, tx, ty, zz, adj)
+    adj = adj or 1
+    local cell = getCell()
+    if not cell:getGridSquare(tx, ty, zz) then return nil, "square_not_loaded" end
+    if math.floor(p:getZ()) ~= zz then return nil, "other_floor" end
+    local function goal(x, y)
+        if math.max(math.abs(x - tx), math.abs(y - ty)) > adj then return false end
+        if adj > 0 and x == tx and y == ty then return false end   -- not onto it
+        local s = cell:getGridSquare(x, y, zz)
+        return s ~= nil and ZBB.Cmd.standable(s)
+    end
+    local px, py = math.floor(p:getX()), math.floor(p:getY())
+    if goal(px, py) then return {} end
+    local okR, rt = pcall(O.route, p, tx, ty, zz, nil, 2 * adj, goal)
+    O.fenceCostNow = nil
+    O.lastRoute = { legs = 0, op = "approach", len = okR and rt and rt.len or nil,
+        hops = okR and rt and rt.hops or nil, nodes = okR and rt and rt.nodes or nil }
+    if not (okR and rt) then
+        pcall(function() ZBB.State.event("route", { op = "approach", why = "no_route", x = tx, y = ty }) end)
+        return nil, "no_route"
+    end
+    local out = {}
+    for _, w in ipairs(rt.waypoints) do
+        local wsq = cell:getGridSquare(w[1], w[2], zz)
+        if wsq then table.insert(out, wsq) end
+    end
+    if #out == 0 then return nil, "no_route" end
+    O.lastRoute.legs = #out
+    pcall(function() ZBB.State.event("route", { op = "approach", legs = #out, len = rt.len, hops = rt.hops, nodes = rt.nodes }) end)
     return out, rt
 end
 
@@ -818,11 +865,12 @@ local function nearestZombie(p, id, filter)
 end
 O.nearestZombie = nearestZombie
 
-local function swingTicker(p0, z, shove, why, reachOverride, aim)
+local function swingTicker(p0, z, shove, why, reachOverride, aim, faceAt)
     local phase, t0, started, approached, faceT, settleT = "ready", nil, false, false, nil, nil
     local backT, backing = nil, false
     -- aim (stomps): a function giving the point to face and measure reach to --
-    -- a downed zombie's HEAD, not its root (the feet end)
+    -- a downed zombie's HEAD, not its root (the feet end). faceAt (armed ground
+    -- hit): face this point instead, while reach is measured to aim
     local function dist(p)
         if aim then local ax, ay = aim(); local dx, dy = p:getX() - ax, p:getY() - ay; return math.sqrt(dx * dx + dy * dy) end
         return p:DistTo(z)
@@ -830,7 +878,8 @@ local function swingTicker(p0, z, shove, why, reachOverride, aim)
     return function(p, r, now)
         t0 = t0 or now
         if z and z:isDead() then p:setDoShove(false); return "completed", "target_dead" end
-        if aim then local ax, ay = aim(); p:faceLocation(ax, ay)
+        if faceAt then local fx, fy = faceAt(); p:faceLocation(fx, fy)
+        elseif aim then local ax, ay = aim(); p:faceLocation(ax, ay)
         elseif z then p:faceThisObject(z) end
         if phase == "ready" then
             if not shove then p:setIsAiming(true) end
@@ -1052,6 +1101,16 @@ O.WAIST_FWD, O.WAIST_TOL = 0.3, 0.3
 -- guess 1.0-1.25 ahead): 0.4-0.67 a stomp. A waist stomp waits for the
 -- on-ground state, SETTLE_WAIT_MS at most.
 O.SETTLE_WAIT_MS = 2000
+-- STOMP REACH (user, c15 validation 2026-12-05: "failing to stomp and move a
+-- half step then stomp the ground"). The armed stance is ARM_RADIAL (0.65) from
+-- the root, but the swing gated on the HEAD guess within STOMP_REACH + 0.3: from
+-- that stance the head is often 1.6+ off, so it walked to the zombie's own
+-- square and failed target_never_in_reach after 4.5 s -- 86 of 367 armed stomps
+-- that day, 72 of them in StaggerBackState. Landed ground hits by head distance:
+-- < 1.5 45 %, 1.5-1.8 81 %, > 1.8 91 % -- the head gate was wrong. Armed: reach
+-- is measured to the ROOT (STOMP_REACH, the stance is well inside), facing the
+-- head; a zombie still staggering back is waited out, STAGGER_WAIT_MS at most.
+O.STAGGER_WAIT_MS = 800
 -- ARMED SIDE STANCE (armed verification 1, 20261204_044940: 213 ground hits,
 -- 126 hit nothing). On the ground, from 0.2-0.5 tiles of the root: 5 of 65
 -- landed; from 0.6+: 31 of 56. Stepping straight back from the root (MinRange)
@@ -1188,6 +1247,10 @@ IMPL.stomp = function(p, a)
             settleT = settleT or now
             if now - settleT < O.SETTLE_WAIT_MS then return nil end
         end
+        if a.waist and armed and O.zstate(z) == "StaggerBackState" then
+            settleT = settleT or now
+            if now - settleT < O.STAGGER_WAIT_MS then return nil end
+        end
         if settleT then r.settle_ms = now - settleT end
         r.sd = math.floor(cd * 100 + 0.5) / 100           -- Tom to its middle at the swing
         do local gx, gy = O.headOf(z, a.aim); local ex, ey = pp:getX() - gx, pp:getY() - gy
@@ -1201,6 +1264,10 @@ IMPL.stomp = function(p, a)
         elseif a.side then
             swing = swingTicker(pp, z, not armed, armed and "ground_hit" or "stomp", O.SIDE_MAX + 0.3,
                 function() return z:getX(), z:getY() end)
+        elseif a.waist and armed then
+            swing = swingTicker(pp, z, false, "ground_hit", O.STOMP_REACH,
+                function() return z:getX(), z:getY() end,
+                function() local ax, ay = O.headOf(z, a.aim); return ax, ay end)
         else
             swing = swingTicker(pp, z, not armed, armed and "ground_hit" or "stomp", O.STOMP_REACH + 0.3,
                 function() local ax, ay = O.headOf(z, a.aim); return ax, ay end)
