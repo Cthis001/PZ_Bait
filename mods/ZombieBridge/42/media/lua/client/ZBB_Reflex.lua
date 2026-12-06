@@ -293,7 +293,10 @@ R.HORDE_RADIUS, R.HORDE_N, R.HORDE_N_ARMED = 12, 3, 4
 --         or tired. An emergency kind: the agent's commands wait meanwhile.
 --   n5    fit and armed (health >= HORDE_FIT_HP, endurance moodle < PICK_ENDUR, no
 --         open wound): the horde needs HORDE_N_FIT; pair_close / crowd still guard
-R.HORDE_TACTIC = "orig"
+-- A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min): kills per life orig 4.0 (5.3 the
+-- day before), look 3.5, n5 3.8; deaths 0 / 0 / 1; health lost per life 18.1 / 0.3 / 13.3
+-- (look: every life ended >= 98). Kills within noise, health far better: look is default.
+R.HORDE_TACTIC = "look"
 R.HORDE_N_FIT, R.HORDE_FIT_HP = 5, 70
 R.LOOK_MS, R.LOOK_CAME = 20000, 8
 R.lookUntil, R.lookAt, R.wasHorde, R.looking = nil, nil, false, false

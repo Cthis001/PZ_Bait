@@ -973,7 +973,7 @@ def main(argv=None):
                     help="CROWD LOOP: a pack of MIN..MAX zombies --pack-dist off each life, "
                          "a new one once the area is quiet (needs --clear-zombies)")
     ap.add_argument("--pack-dist", type=int, default=15)
-    ap.add_argument("--horde", default="orig", choices=("orig", "look", "n5"),
+    ap.add_argument("--horde", default="look", choices=("orig", "look", "n5"),
                     help="#42 A/B: horde tactic (ZBB_Reflex HORDE TACTIC; ZBB_Reflex LOOK BACK)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)

@@ -2246,6 +2246,40 @@ episode looks for one failure and fixes it.
 - **Issue 2 (stomp aim):** with `KILL_TECH`, ground hits landed 80 % (c3) and 62 % (c4),
   against kill mode's 54 %. The c1 drift is fixed.
 
+## Horde flee A/B (#42, 2026-12-06): look back after a horde flee
+
+In the c15 + stomp-reach validation (`20261205_171249`) the T0 horde flee fired at exactly the
+armed threshold (4) almost every time, every 13-40 s in the worst lives, and 1 of 43 had a kill
+within 30 s of it. Lives with 1-2 horde flees took 7-11 kills; the one with 17 took 1.
+
+- **Options** (`run_session.py --horde`, autorun cfg `horde_tactic`, `ZBB_Reflex` HORDE TACTIC):
+  - *orig:* as before.
+  - *look (A):* when horde mode ends, fit and armed (health >= 50, endurance moodle < 2, no open
+    wound), T0 holds him facing where the pack was for up to `LOOK_MS` (20 s), until one is within
+    `LOOK_CAME` (8) or any other T0 rule wants something. `R.emergency()` holds the agent's commands
+    meanwhile. A first version in the agent (`fight_zombies`) never fired live: after a horde flee
+    the agent picked `loot_building` or `flee_area`, not the fight.
+  - *n5 (B):* fit and armed (health >= 70), the horde needs 5, not 4.
+- **Arms** (6 lives each, packs 5-9, bat, 9 min, Rosewood):
+
+  | | orig (`20261206_071640`) | orig, day before | A look (`20261206_043355`) | B n5 (`20261206_055748`) |
+  |---|---|---|---|---|
+  | kills per life | 4.0 (4,2,7,3,4,4) | 5.3 | 3.5 (2,7,7,0,4,1) | 3.8 (1,6,4,3,3,6) |
+  | deaths | 0 | 1 | 0 | 1 |
+  | armed horde flees per life | 6.2 | 6.8 | 8.5 | 4.0 |
+  | health lost per life | 18.1 | 32.6 | **0.3** | 13.3 |
+  | lowest health | 61 | 0 | **98** | 40 (the death) |
+  | kills per engagement | 0.68 | 0.97 | 0.62 | 0.82 |
+
+  - Looks ended `came` 49 times, `reflex` 9, `unfit` 9, `timeout` 1: the pack does come back.
+  - B's death (s4): a horde flee ran into ~26 Rosewood locals (n 22-26), surrounded 12.
+- **Result:** kills per life are within noise (per-life spread 0-11 in every arm). Health is not:
+  with *look* no life fell below 98, against 61-73 in three of six control lives. **look is the
+  default.** It does not cut the horde-flee rate, which is what #42 asks for, so #42 stays open.
+- **Also in this change (#44):** T0 gives up on a target after 2 landed ground hits in a row that
+  take no health at all (`STOMP_ZERO_HARD`, true zeros under `STOMP_ZERO_DMG`), not 4 weak-or-zero
+  ones. Not yet measured live.
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie
