@@ -295,8 +295,12 @@ R.HORDE_RADIUS, R.HORDE_N, R.HORDE_N_ARMED = 12, 3, 4
 --         open wound): the horde needs HORDE_N_FIT; pair_close / crowd still guard
 -- A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min): kills per life orig 4.0 (5.3 the
 -- day before), look 3.5, n5 3.8; deaths 0 / 0 / 1; health lost per life 18.1 / 0.3 / 13.3
--- (look: every life ended >= 98). Kills within noise, health far better: look is default.
-R.HORDE_TACTIC = "look"
+-- (look: every life ended >= 98). A second look arm with the look state fixed
+-- (20261206_083712): 2.3 kills per life, 79 of 124 looks ended in a new horde -- standing
+-- still lets the pack close in bunched again. Look over 12 lives: 2.9 kills, 0 deaths,
+-- 0.8 health lost; orig over 12: 4.7 kills, 1 death, 25 health lost. Threats left alive
+-- come first (user, 2026-12-06), so orig stays the default; look and n5 stay selectable.
+R.HORDE_TACTIC = "orig"
 R.HORDE_N_FIT, R.HORDE_FIT_HP = 5, 70
 R.LOOK_MS, R.LOOK_CAME = 20000, 8
 R.lookUntil, R.lookAt, R.wasHorde, R.looking = nil, nil, false, false

@@ -2273,12 +2273,21 @@ within 30 s of it. Lives with 1-2 horde flees took 7-11 kills; the one with 17 t
 
   - Looks ended `came` 49 times, `reflex` 9, `unfit` 9, `timeout` 1: the pack does come back.
   - B's death (s4): a horde flee ran into ~26 Rosewood locals (n 22-26), surrounded 12.
-- **Result:** kills per life are within noise (per-life spread 0-11 in every arm). Health is not:
-  with *look* no life fell below 98, against 61-73 in three of six control lives. **look is the
-  default.** It does not cut the horde-flee rate, which is what #42 asks for, so #42 stays open.
+- **First read:** kills per life looked like noise and health did not (with *look* no life fell
+  below 98, against 61-73 in three of six control lives), so *look* was made the default.
+- **Check of that default** (`20261206_083712`, 6 lives, look state reset fixed so every look
+  holds the agent): **2.3 kills per life** (0, 2, 1, 3, 6, 2), 0 deaths, 1.2 health lost per life,
+  9.8 armed horde flees per life. 79 of 124 looks ended in a new horde: standing still lets the
+  pack close in bunched, and he runs again.
+- **Pooled, 12 lives each:** *look* 2.9 kills, 0 deaths, 0.8 health lost per life; *orig* 4.7
+  kills, 1 death, 25 health lost per life.
+- **Result:** threats left alive come first (owner, 2026-12-06), and *look* leaves 40 % more of the
+  pack standing. **orig stays the default**; *look* and *n5* stay selectable with `--horde`. #42
+  stays open: neither option lowered the horde-flee rate with kills held.
 - **Also in this change (#44):** T0 gives up on a target after 2 landed ground hits in a row that
   take no health at all (`STOMP_ZERO_HARD`, true zeros under `STOMP_ZERO_DMG`), not 4 weak-or-zero
-  ones. Not yet measured live.
+  ones. Live (`20261206_083712`): at most 2 zero-damage landings in a row on one target in
+  every life (the c15 + stomp-reach validation had 3-4 in four of six lives).
 
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
