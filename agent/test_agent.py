@@ -1603,6 +1603,10 @@ g9 = R.fight_zombies(c9); a = next(g9)
 check("PREP STRIP: calm, no bandage or rag, a worn cotton shirt -> strip first", a[0]["op"] == "strip", str(a))
 a = g9.send([{"status": "completed"}])
 check("...then rip it", a[0]["op"] == "rip", str(a))
+try:
+    g9.send([{"status": "completed"}])
+except StopIteration:
+    pass
 g9.close()
 check("...logged prep_strip", any(k == "prep_strip" for k, _ in lg9), str(lg9))
 lg9.clear()
