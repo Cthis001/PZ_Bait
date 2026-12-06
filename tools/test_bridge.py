@@ -2218,6 +2218,22 @@ lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]")
 check("...strung out but health 40 -> flees", reval() == "flee")
 reset_reflex(zombies=_PACK, health=100)
 check("...strung out but unarmed -> flees", reval() == "flee")
+# #42 HORDE TACTIC n5: fit and armed, 4 coming 7-9 off -> no horde flee (orig: flee); 5 -> flee
+_FOUR = "{ _z(7, 0), _z(8, 1), _z(9, -1), _z(8, 2) }"
+for _tac, _want in (("orig", True), ("n5", False)):
+    reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=100)
+    lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.lastFleeEnd = nil; ZBB.Reflex.HORDE_TACTIC = '%s'" % _tac)
+    _k = reval()
+    check("HORDE TACTIC %s: armed and fit, 4 coming 7-9 off -> %s" % (_tac, "horde flee" if _want else "no horde flee"),
+          (_k == "flee") == _want and (lua.eval("ZBB.Reflex.hordeUntil ~= nil") == _want),
+          str((_k, lua.eval("ZBB.Reflex.current and ZBB.Reflex.current.why"), lua.eval("ZBB.Reflex.hordeUntil"))))
+reset_reflex(zombies="{ _z(7, 0), _z(8, 1), _z(9, -1), _z(8, 2), _z(9, 1.5) }", inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.HORDE_TACTIC = 'n5'")
+check("...n5: 5 coming -> horde flee", reval() == "flee")
+reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=60)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.HORDE_TACTIC = 'n5'")
+check("...n5 but health 60 (not fit) -> 4 is a horde again", reval() == "flee")
+lua.execute("ZBB.Reflex.HORDE_TACTIC = 'orig'")
 # crowd-death loop (2026-12-02): jog legs let a group close (41% of legs), sprint legs open it 3.6 tiles
 reset_reflex(zombies="{ _z(-7, 0), _z(-8, 1), _z(-9, -1), _z(-8, 2) }", health=100)
 _k = reval()

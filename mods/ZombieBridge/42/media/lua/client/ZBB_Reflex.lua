@@ -281,6 +281,16 @@ R.FOOTWORK = { sidestep = true, back_off = true, dodge = true, line_up = true }
 -- unarmed 5 -> 3 (night_open 20261130_121828_s1: 5 deaths; unarmed, 3-4 closing
 -- while he shoved and stomped took him 100 -> 0 in ~30 s, under the old 5)
 R.HORDE_RADIUS, R.HORDE_N, R.HORDE_N_ARMED = 12, 3, 4
+-- HORDE TACTIC (#42, 2026-12-06): in the c15 + stomp-reach 6-life validation the
+-- horde flee fired at exactly 4 (the armed threshold) 42 of 43 times, every 13-40 s
+-- in the worst lives, and only 1 of 43 had a kill in the 30 s after it; lives with
+-- 1-2 horde flees took 7-11 kills, the one with 17 took 1. Autorun cfg horde_tactic:
+--   orig  as above
+--   look  the agent waits facing back after a horde leg (agent/routines.py HORDE_LOOK)
+--   n5    fit and armed (health >= HORDE_FIT_HP, endurance moodle < PICK_ENDUR, no
+--         open wound): the horde needs HORDE_N_FIT; pair_close / crowd still guard
+R.HORDE_TACTIC = "orig"
+R.HORDE_N_FIT, R.HORDE_FIT_HP = 5, 70
 -- armed 7 -> 4 (crowd c9 s2, 20261204_175605_s2 death 2: a pack of 6 came on
 -- bunched, under 7 he stood and swung -- near 1 -> 4 in 10 s -- and fled at 4
 -- near and 0.5 tiles, dead 20 s later. User: "When a pack chases it isn't a bad
@@ -1253,6 +1263,10 @@ function R.eval(p)
 
     -- HORDE: see HORDE_N. Decided before footwork and fights -- it overrides both.
     local hordeN = R.KILL_FOCUS and R.FOCUS_FLEE_N or (armed(p) and R.HORDE_N_ARMED or R.HORDE_N)
+    if R.HORDE_TACTIC == "n5" and not R.KILL_FOCUS and armed(p) and hp >= R.HORDE_FIT_HP
+        and moodle(p, "ENDURANCE") < R.PICK_ENDUR and not bleeding(p) then
+        hordeN = R.HORDE_N_FIT
+    end
     if t.horde >= hordeN then
         if not (R.hordeUntil and now() < R.hordeUntil) then
             ZBB.State.event("reflex", { act = "horde", n = t.horde, armed = armed(p) })
