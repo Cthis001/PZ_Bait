@@ -1595,6 +1595,34 @@ c9, lg9 = _fz([_zz(1, 107.5, 200.5, aware=True), _zz(2, 108.5, 201.5, aware=True
 c9.state["self"]["moodles"] = {"ENDURANCE": 2}
 a = next(R.fight_zombies(c9))
 check("...tired (endurance 2) -> no string-out legs", not any(k == "string_out" for k, _ in lg9), str((a, lg9)))
+# #43 PREP FROM A SHIRT (ZB_PREP=strip): calm, no bandage / rag / curtain -> strip a worn cotton item, rip it
+R.PREP = "strip"
+c9, lg9 = _fz([_zz(1, 115.5, 200.5)])
+c9.state["inventory"] = [{"type": "Base.Tshirt_DefaultTEXTURE", "in": "worn", "cotton": True}]
+g9 = R.fight_zombies(c9); a = next(g9)
+check("PREP STRIP: calm, no bandage or rag, a worn cotton shirt -> strip first", a[0]["op"] == "strip", str(a))
+a = g9.send([{"status": "completed"}])
+check("...then rip it", a[0]["op"] == "rip", str(a))
+g9.close()
+check("...logged prep_strip", any(k == "prep_strip" for k, _ in lg9), str(lg9))
+lg9.clear()
+try:
+    a = next(R.fight_zombies(c9))
+except StopIteration:
+    a = [{"op": None}]
+check("...not again within PREP_STRIP_S", a[0]["op"] != "strip" and not any(k == "prep_strip" for k, _ in lg9), str(a))
+c9, lg9 = _fz([_zz(1, 106.5, 200.5)])
+c9.state["inventory"] = [{"type": "Base.Tshirt_DefaultTEXTURE", "in": "worn", "cotton": True}]
+a = next(R.fight_zombies(c9))
+check("...one within 12 (not calm) -> no strip", a[0]["op"] != "strip", str(a))
+R.PREP = "orig"
+c9, lg9 = _fz([_zz(1, 115.5, 200.5)])
+c9.state["inventory"] = [{"type": "Base.Tshirt_DefaultTEXTURE", "in": "worn", "cotton": True}]
+try:
+    a = next(R.fight_zombies(c9))
+except StopIteration:
+    a = [{"op": None}]
+check("...ZB_PREP=orig -> worn clothes stay on", a[0]["op"] != "strip", str(a))
 check("hot(): a container by 6 remembered (out of view) is hot",
       R.hot(ctx, {"x": 131, "y": 200, "z": 0}) and not R.hot(ctx, {"x": 70, "y": 200, "z": 0}))
 
