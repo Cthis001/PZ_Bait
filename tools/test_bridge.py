@@ -857,6 +857,41 @@ check("hopDiag: the edge ahead (east) read as the router reads it (hop, cost 40)
       and lua.eval("_dg.r_op") == "walk_to" and lua.eval("_dg.r_age") is not None,
       str([lua.eval(f"_dg.{k}") for k in ("dir", "hop", "blk", "free", "cost", "r_op", "r_why", "r_age")]))
 lua.execute("_HOPS = {}; _PLAYER.getForwardDirection = nil; _QUEUE = {}; _QOBJ.current = nil")
+# FURNITURE (live 20261205_122849_s2): a bait 'go' walk to a zombie behind a couch
+# 'stopped' every time, Tom never moved. A couch (5 squares, not isFree) at x+3 between
+# Tom and the zombie's square (x+5): an ENGAGE walk (adj 1) goes ROUND it to a square
+# next to the zombie.
+lua.execute(f"for y = {Y} - 2, {Y} + 2 do _sq({X} + 3, y).isFree = function() return false end end")
+_couch = {(X + 3, y) for y in range(Y - 2, Y + 3)}
+_st = run([{"op": "walk_to", "x": X + 5, "y": Y, "adj": 1}])
+_qt = queue_types()
+_wp = [(lua.eval(f"_QUEUE[{i}]._sq._x"), lua.eval(f"_QUEUE[{i}]._sq._y")) for i in range(1, len(_qt) + 1)]
+check("FURNITURE: a couch between Tom and the zombie -> walk_to adj 1 goes ROUND it (waypoints off the couch, "
+      "one past its end) and ends next to the zombie's square, not on it",
+      _wp and set(_qt) == {"ISWalkToTimedAction"} and not (set(_wp) & _couch)
+      and any(abs(y - Y) >= 3 for _, y in _wp) and max(abs(_wp[-1][0] - X - 5), abs(_wp[-1][1] - Y)) == 1,
+      str((_st, _qt, _wp)))
+# the zombie's own square is couch too (it leans on it from the far side): no adj -> the
+# same engage walk, never a walk onto the couch
+lua.execute(f"_sq({X} + 5, {Y}).isFree = function() return false end")
+_st = run([{"op": "walk_to", "x": X + 5, "y": Y}])
+_qt = queue_types()
+_wp = [(lua.eval(f"_QUEUE[{i}]._sq._x"), lua.eval(f"_QUEUE[{i}]._sq._y")) for i in range(1, len(_qt) + 1)]
+check("...a walk_to whose target square is furniture (not standable) -> engages next to it, round the couch",
+      _wp and not (set(_wp) & (_couch | {(X + 5, Y)})) and max(abs(_wp[-1][0] - X - 5), abs(_wp[-1][1] - Y)) == 1,
+      str((_st, _wp)))
+# boxed in: every square round the zombie is furniture -> failed no_route, nothing queued
+lua.execute(f"for dx = -1, 1 do for dy = -1, 1 do _sq({X} + 5 + dx, {Y} + dy).isFree = function() return false end end end")
+_st = run([{"op": "walk_to", "x": X + 5, "y": Y, "adj": 1}])
+check("...no standable square next to it that Tom can reach -> failed 'no_route' (not 'stopped'), nothing queued",
+      _st == ["failed|no_route"] and queue_types() == [], str((_st, queue_types())))
+lua.execute(f"for dx = -2, 2 do for dy = -2, 2 do _sq({X} + 5 + dx, {Y} + dy).isFree = nil end end")
+_st = run([{"op": "walk_to", "x": X + 1, "y": Y + 1, "adj": 1}])
+check("...already next to it -> completed 'adjacent' at once", _st == ["completed|adjacent"], str(_st))
+_st = run([{"op": "walk_to", "x": X + 5, "y": Y}])
+check("...couch gone, a plain walk_to (no adj) to a free square -> one plain walk, as before",
+      queue_types() == ["ISWalkToTimedAction"] and lua.eval("_QUEUE[1]._sq._x") == X + 5, str((_st, queue_types())))
+lua.execute("_QUEUE = {}; _QOBJ.current = nil")
 
 # coverage: every whitelisted op is implemented or has a stated reason
 missing = lua.eval("""function()
@@ -1512,6 +1547,31 @@ check("...aim 2 (fell sideways) -> walks to a square off the body's axis",
       str((queue_types(), lua.eval("_QUEUE[#_QUEUE] and _QUEUE[#_QUEUE]._sq._y"), int(Y))))
 check("...an aim outside 0-3 is refused by the bridge", run([{"op": "stomp", "aim": 4}]) == ["rejected|action[0] out_of_bounds:aim"],
       str(st_of(SEQ[0])))
+# STOMP REACH (user, c15 validation: "failing to stomp and move a half step then stomp
+# the ground"): armed waist stance 0.65 from the root, the head guess 1.75 off on the far side
+lua.execute(f"""_SAVEZ = {{ _ZOMBIES[1].getX, _ZOMBIES[1].getForwardDirection, _ZOMBIES[1].isFallOnFront, _PRIM, _INV }}
+_ATTACKS = 0; _QUEUE = {{}}; _QOBJ.current = nil
+_INV = {{ _thing('Base.BaseballBat') }}; _PRIM = _INV[1]; _PRIM._class = 'HandWeapon'
+_ZOMBIES[1]._prone = true
+_SAVEZ[6] = _ZOMBIES[1].getY
+_ZOMBIES[1].getX = function() return _PLAYER:getX() + 0.65 end
+_ZOMBIES[1].getY = function() return _PLAYER:getY() end
+_ZOMBIES[1].getForwardDirection = function() return {{ getX = function() return -1 end, getY = function() return 0 end }} end
+_ZOMBIES[1].isFallOnFront = function() return false end""")
+run([{"op": "stomp", "waist": True}]); ticks(40)
+check("STOMP REACH: armed, at the waist stance (root 0.65, head 1.75) -> ground hit from there, no walk",
+      lua.eval("_ATTACKS") >= 1 and "ISWalkToTimedAction" not in queue_types() and st_of(SEQ[0])[0].startswith("completed"),
+      str((st_of(SEQ[0]), queue_types(), lua.eval("_ATTACKS"))))
+lua.execute('_ATTACKS = 0; _QUEUE = {}; _QOBJ.current = nil; _ZOMBIES[1].getCurrentState = function() return "zombie.ai.states.StaggerBackState@1" end')
+run([{"op": "stomp", "waist": True}]); ticks(10)
+_a0 = lua.eval("_ATTACKS")
+ticks(60)
+check("...still staggering back -> waits (no swing in 160 ms), then swings once STAGGER_WAIT_MS is out",
+      _a0 == 0 and lua.eval("_ATTACKS") >= 1 and "ISWalkToTimedAction" not in queue_types(),
+      str((_a0, lua.eval("_ATTACKS"), st_of(SEQ[0]), queue_types())))
+lua.execute("""_ZOMBIES[1].getCurrentState = nil; _QUEUE = {}; _QOBJ.current = nil
+_ZOMBIES[1].getX, _ZOMBIES[1].getForwardDirection, _ZOMBIES[1].isFallOnFront, _PRIM, _INV = _SAVEZ[1], _SAVEZ[2], _SAVEZ[3], _SAVEZ[4], _SAVEZ[5]
+_ZOMBIES[1].getY = _SAVEZ[6]""")
 lua.execute("_QUEUE = {}; _QOBJ.current = nil")
 lua.execute("_ZOMBIES[1].getForwardDirection = nil; _ZOMBIES[1].isFallOnFront = nil; _QUEUE = {}; _QOBJ.current = nil")
 lua.execute(f"_ZOMBIES[1]._prone = false; _WALLS['{X + 1},{Y}'] = true; _ZOMBIES[1].getX = function() return {X} + 1.5 end")

@@ -67,7 +67,9 @@ local FILTER = f("obj", false, {
 
 C.OPS = {
     -- inch: walk only the first INCH tiles of the (fence-routed) way (see inchPath)
-    walk_to   = with(XY, { inch = f("num", false, 0.5, 20) }),
+    -- adj: an ENGAGE walk -- to a standable square within adj of (x, y), routed
+    -- round furniture (ZBB.Ops.approach); no way there fails "no_route"
+    walk_to   = with(XY, { inch = f("num", false, 0.5, 20), adj = f("int", false, 0, 3) }),
     run_to    = with(XY),
     sprint_to = with(XY),
     -- a walk that keeps facing zombie `face` (never turn Tom's back on it)
@@ -338,8 +340,22 @@ end
 C.IMPL.walk_to = function(p, a)
     local sq = getCell():getGridSquare(a.x, a.y, a.z or 0)
     if not sq then return nil, "failed", "square_not_loaded" end
+    -- ENGAGE (see ZBB.Ops.approach): adj given, or an agent walk to a square he
+    -- cannot stand on (a zombie by / behind a couch, a counter) -> next to it, round
+    -- the furniture. Live 20261205_122849_s2: the plain walk "stopped" every time.
+    local adj = a.adj
+    if adj == nil and not C.internalCall and not C.standable(sq) then adj = 1 end
+    local wps
+    if adj and ZBB.Ops and ZBB.Ops.approach then
+        local okA, w, why = pcall(ZBB.Ops.approach, p, a.x, a.y, a.z or 0, adj)
+        if okA then
+            if not w then return nil, "failed", why or "no_route" end
+            if #w == 0 then return nil, "completed", "adjacent" end
+            wps = w
+        end
+    end
     -- FENCES (see ZBB.Ops.route): round them by waypoints, fence-free
-    local wps = ZBB.Ops and ZBB.Ops.routeFor and ZBB.Ops.routeFor(p, a)
+    if not wps then wps = ZBB.Ops and ZBB.Ops.routeFor and ZBB.Ops.routeFor(p, a) end
     if a.inch then
         wps = C.inchPath(p, wps or { sq }, a.inch)
         if #wps == 0 then return nil, "completed", "inch_zero" end

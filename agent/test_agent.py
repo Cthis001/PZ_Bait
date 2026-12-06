@@ -1407,6 +1407,46 @@ c9.bait_fail = {1: 2}
 g9 = R.bait(c9, c9.state["vision"]["zombies"][0]); a = next(g9)
 check("BAIT GO: 2 baits of it never brought it to reach -> walks to it (anchor 'go')",
       a[0]["op"] == "walk_to" and a[0]["x"] == 108 and lg9[0][1]["anchor"] == "go", str((a, lg9)))
+check("...an ENGAGE walk (adj 1: next to it, routed round furniture), not onto its square",
+      a[0].get("adj") == 1, str(a))
+g9.close()
+# FURNITURE (live 20261205_122849_s2): every go walk 'stopped', the bait re-ran 35+ times
+c9, lg9 = _fz([_zz(1, 106.5, 200.5, aware=True)])
+c9.bait_fail = {1: 2}
+g9 = R.bait(c9, c9.state["vision"]["zombies"][0]); a = next(g9); _ops = [a[0]["op"]]
+res = None
+try:
+    for _ in range(R.BAIT_GO_FAILS):
+        a = g9.send([{"status": "failed", "reason": "no_route"}]); _ops.append(a[0]["op"])
+except StopIteration as e:
+    res = e.value
+_gu = [kw for k, kw in lg9 if k == "bait_give_up"]
+check("GO GIVE-UP: 3 go walks to one target fail in a row -> bait ends 'no_route', bait_give_up logged, target skipped",
+      res == "no_route" and _ops == ["walk_to"] * R.BAIT_GO_FAILS and _gu and _gu[0]["target"] == 1
+      and _gu[0]["reason"] == "no_route" and R.bait_skipped(c9, 1), str((res, _ops, lg9[-2:])))
+check("...bait_end logged 'no_route'", any(k == "bait_end" and kw["outcome"] == "no_route" for k, kw in lg9), str(lg9[-1:]))
+lg9.clear()
+try:
+    a = next(R.fight_zombies(c9)); res = ("yielded", a)
+except StopIteration as e:
+    res = e.value
+check("...fight_zombies then moves on: no bait of it again (nothing else to act on -> fight_idle)",
+      not any(k == "bait" for k, _ in lg9) and any(k == "fight_idle" for k, _ in lg9), str((res, lg9)))
+check("...pick_bait skips it", R.pick_bait(c9, c9.state["vision"]["zombies"]) is None)
+c9.state["vision"]["zombies"] = [_zz(1, 103.5, 200.5, aware=True)]
+a = next(R.fight_zombies(c9))
+check("...but once it comes within reach (3) it is still fought", a[0]["op"] in ("attack", "stomp"), str(a))
+c9.bait_skip[1] = time.time() - 1
+c9.state["vision"]["zombies"] = [_zz(1, 106.5, 200.5, aware=True)]
+lg9.clear(); a = next(R.fight_zombies(c9))
+check("...skip over (BAIT_SKIP_S) -> baited again", any(k == "bait" for k, _ in lg9), str((a, lg9)))
+c9, lg9 = _fz([_zz(1, 106.5, 200.5, aware=True)])
+c9.bait_fail = {1: 2}
+g9 = R.bait(c9, c9.state["vision"]["zombies"][0]); next(g9)
+g9.send([{"status": "failed", "reason": "stopped"}]); g9.send([{"status": "completed"}])
+a = g9.send([{"status": "failed", "reason": "stopped"}])
+check("...a walk that gets through in between resets the count (fail, ok, fail -> still going)",
+      a[0]["op"] == "walk_to" and not R.bait_skipped(c9, 1), str(a))
 g9.close()
 c9, lg9 = _fz([_zz(1, 108.5, 200.5, aware=True)])
 g9 = R.bait(c9, c9.state["vision"]["zombies"][0]); next(g9)
@@ -1449,6 +1489,7 @@ except StopIteration as e:
     res = e.value
 check("...the full walk fails too -> fight_idle approach_blocked, routine fails",
       res is False and lg9[-1][0] == "fight_idle" and lg9[-1][1]["why"] == "approach_blocked", str((res, lg9[-1:])))
+R.TACTIC = "vault"   # default is c15 now (user, after the A/B): the vault-arm tests opt in
 # c16 s1: a chasing clump of 4 -> string out (walk away in long legs), never bait the clump
 c9, lg9 = _fz([_zz(1, 107.5, 200.5, aware=True), _zz(2, 108.5, 201.5, aware=True),
                _zz(3, 108.5, 199.5, aware=True), _zz(4, 109.5, 200.5, aware=True)])

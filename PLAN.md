@@ -423,13 +423,15 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
   - ⬜ **3.9e** Scenarios 11 and 14 (rural route and rural loot preferred): needs the agent to make route and loot‑site choices · **L**
   - ⬜ **3.9f** Live judges for 12 and 13 (offline‑tested only) · **S**
   - *Scenarios 6 and 7 are P4 (chat and geofence) and stay with 3.7 / 3.8.*
-- 🟡 **3.10 Crowd combat** *(added v2.1, approved 2026‑12‑05; milestone MC)* — Deps: 2.7, 3.4 · Success: **in the standard crowd episode (9 minutes, packs of 5–9), packs are cleared in full with 0 deaths, including packs of 8–9** · **L** · **Status:** packs of 5–7 cleared; 8–9 not yet. Results in `docs/AGENT.md`.
-  - 🟡 **3.10a** Clear packs of 8–9 within a 9‑minute episode, 0 deaths · #2 (with #3 string‑out, #6 packs vanishing at spawn)
-  - 🟡 **3.10b** Kill efficiency kept as a regression check: about 10 swings per kill armed, about 10 shoves unarmed; zero‑damage ground hits explained (#4)
+- 🟡 **3.10 Crowd combat** *(added v2.1, approved 2026‑12‑05; milestone MC)* — Deps: 2.7, 3.4 · Success: **in the standard crowd episode (9 minutes, packs of 5–9), packs are cleared in full with 0 deaths, including packs of 8–9** · **L** · **Status:** packs of 5–7 cleared; 8–9 not yet. Default tactics back to c15 after a 6‑life A/B (2026‑12‑05): c15 + furniture and stomp‑reach fixes scored 5.3 kills per life (string‑out + fence vault 1.3). Results in `docs/AGENT.md`.
+  - 🟡 **3.10a** Clear packs of 8–9 within a 9‑minute episode, 0 deaths · #2 (with #6 packs vanishing at spawn, #42 horde flee; #3 string‑out parked)
+  - 🟡 **3.10b** Kill efficiency kept as a regression check: about 10 swings per kill armed, about 10 shoves unarmed; zero‑damage ground hits explained (#4; armed stomps that never swung fixed, #45)
   - 🟡 **3.10c** Rest and recover: sit to regain endurance and heal when tired or hurt, then re‑engage · #5
-  - ⬜ **3.10d** Bandage while chased: stop the bleeding without needing 13 clear tiles first
-  - ⬜ **3.10e** Crawlers tracked apart from knocked‑down zombies and treated as threats · #19
+  - ⬜ **3.10d** Bandage while chased: stop the bleeding without needing 13 clear tiles first · #41 (later: carry bandages into fights, #43)
+  - ⬜ **3.10e** Crawlers tracked apart from knocked‑down zombies and treated as threats · #19 (later: give up a no‑damage crawler after 2 stomps, #44)
   - 🟡 **3.10f** Wash dirty rags at a sink (the sink's Wash menu); a water bottle only when water is spare and no clean source is near
+  - ✅ **3.10g** Walk round furniture to reach a zombie; give up a target with no route · #46
+  - ⬜ **3.10h** Unconventional assaults (later): terrain tactics on top of c15, each measured against it: fence vault (built, off) and doorway choke (designed) · #47, `docs/UNCONVENTIONAL_ASSAULTS.md`
 - ⬜ **3.5 T3 deliberative planner** — Deps: 3.4, 1.6, 1.7 · Success: **≥ 95 % of 200 calls schema‑valid; p95 ≤ 15 s CPU; every invalid response falls back to 3.4 with zero stalls** · **M** · *Baseline 9.42 s CPU / 0.84 s GPU.*
 - ⬜ **3.5a T2 reactive planner** — Deps: 3.5 · Success: **p95 trigger→goal‑committed ≤ 5 s CPU (≤ 1 s GPU) with PZ running; ≥ 99 % schema‑valid; rate limit enforced** · **M** · risk: trigger storms.
 - ⬜ **3.5b State‑tail projection + device profiles** *(new)* — Deps: 3.5a · Deliverable: `agent/strategy/project_state.py`, `profiles/{thin,rich}.yaml` · Success: **thin profile ≤ 120 tokens and rich ≤ 400; both schema‑valid; profile recorded in every run log; switching profiles changes no other behaviour** · **M** · *Implements §2.4. Directly buys ~150 ms per 10 tokens on CPU.*

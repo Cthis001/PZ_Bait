@@ -2140,6 +2140,80 @@ episode looks for one failure and fixes it.
   - **After c24:** c21–c24 = 14 kills / 8 lives / 1 death against c12–c15 = 32 / 8 / 0. Two-life
     samples swing 1–13 kills with the same code (c19 10 → c20 5), so single episodes cannot rank
     changes. Vaults: 8 tried in 8 lives, 7 climbed; at the fence 2, 1, 0, 3, 0, 0 kills.
+  - **A/B, 6 lives per arm, 2026-12-05** (packs 5-9, bat, 9 min, `ZB_TACTIC`). Both arms carry
+    the no-damage ban (`stomp_no_damage` -> 120 s ban + 6-tile walk-off).
+    - **Arm A, vault** (`20261205_122849_s1`-`s6`): string-out (20-tile walk legs while a clump
+      chases, then a wait facing back), a fence vault when a low fence qualifies, and a hold at the
+      fence (no `pair_close` / `still_in_sight` within 4).
+    - **Arm B, c15 + fixes** (`20261205_135016_s1`-`s6`): c15 bait/approach only. String-out and
+      vault are off; the hold rules are inert.
+
+    | | A vault | B c15+fixes | c15 original (2 lives) |
+    |---|---|---|---|
+    | kills (per life) | 8 (1.3): 0,1,0,6,1,0 | 8 (1.3): 2,0,1,4,1,0 | 13 (6.5): 7,6 |
+    | deaths | 1 | 1 | 0 |
+    | packs cleared | 1 (6 of 6) | 0 (best 2 of 9) | 1 (7 of 7) |
+    | kills / engagement | 0.31 | 0.42 | 1.2 |
+    | swings / kill | 13.0 | 11.1 | 5.6 |
+    | ground damage / hit, land % | 0.32, 50 % | 0.05, 57 % | 0.40, 35 % |
+    | engagements ended fleeing | 88 % | 84 % | 70 % |
+    | flees / life (horde) | 24.8 (10.2) | 28.2 (12.0) | 21.5 (3.0) |
+    | health lost / life | 32.6 | 21.8 | 11.6 |
+    | time: fight / flee / loot | .61 / .21 / .15 | .57 / .14 / .21 | .73 / .07 / .20 |
+
+    - **Result:** no difference between the tactics (1.3 kills per life each). Both are about a
+      fifth of c15's 6.5, which was a 2-life high draw: c19-c24 swung 1-10 per episode too.
+    - **Problems by category** (per life, A / B / c15 original):
+      - *Horde flee:* 10.2 / 12.0 / 3.0. Present in both arms and the main loss: a pack of
+        5+ comes on bunched, T0 sprints 24 tiles, and contact breaks before anything strings out.
+      - *Close-range flee* (`pair_close` + `still_in_sight`): 10.4 / 14.0 / 14.0. About the same
+        everywhere, so this is not what changed since c15.
+      - *Bait:* A timeout 6.7, joined 1.5, gone_close 0.7. B timeout 1.7, joined 2.3,
+        aborted 1.3, gone_close 0.5. c15 gone_close 4.5. Baits that bring a single one in
+        (`gone_close`) fell from 4.5 to under 1 in both arms. The pack now comes as a group,
+        or not at all.
+      - *Vault (A only):* 1 vault in 6 lives, 0 kills at the fence. Qualifying fences near the
+        spawn are too rare for the tactic to matter.
+      - *Stalls:* A s2 lost most of its life to the furniture stall (bait walk into a couch
+        square; fixed on the unmerged `claude/furniture-pathfinding-5f3378`). B had one
+        `approach_blocked`.
+      - *Crawlers:* 0.2 / 0.3 `stomp_no_damage` give-ups, none fatal. The ban works.
+      - *Deaths:* A s3 (min health 10). B s1: worn down 100 -> 0 over ~3 min while `heal_self`
+        and `loot_building` alternated after a crawler give-up. Wounds were not treated in time.
+      - *Ground damage:* B 0.05 per landed hit (crawlers / zero-damage hits), against 0.32 and
+        0.40. More ground swings wasted.
+  - **After the A/B (user):** back to c15 (`ZB_TACTIC` default `c15`) with the furniture fix
+    merged in; fence vault moves to `docs/UNCONVENTIONAL_ASSAULTS.md` (with doorway choke as its
+    own sub-category), out of the default tactics.
+  - **Validation, c15 + furniture fix** (`20261205_154434_s1`-`s6`, 6 lives): **20 kills (3.3 per
+    life: 0, 3, 2, 10, 0, 5), 0 deaths, 2 packs cleared** (5 of 5 twice; s4 took 10). Kills per
+    engagement 0.65, swings per kill 7.7, ground damage 0.15, 77 % fled. Per life: 35.3 flees
+    (horde 15.3, still_in_sight 10.0, pair_close 7.0), health lost 14.8, lowest health 22 (s1).
+    That is 2.5x either A/B arm and half of c15's 2-life 6.5. Horde flees are still 5x c15's.
+  - **Stomp reach bug (user saw it live):** an armed ground hit takes its stance 0.65 from the root,
+    then `swingTicker` gates on the HEAD guess within 1.5 -- often 1.6+ from that stance -- walks to
+    the zombie's square (the half step) and fails `target_never_in_reach` after 4.5 s. 72 of 86
+    such failures today were while the zombie was in `StaggerBackState`. Landed ground hits by head
+    distance: < 1.5 45 %, 1.5-1.8 81 %, > 1.8 91 %, so the head gate is wrong. Fix (not applied):
+    gate on the root within `STOMP_REACH` and keep facing the head; wait out a stagger/fall.
+  - **Stomp reach fix applied** (`ZBB_Ops`: armed waist stance -> reach measured to the root,
+    `STOMP_REACH`, facing the head; `StaggerBackState` waited out, `STAGGER_WAIT_MS` = 800).
+    6 lives (`20261205_171249_s1`-`s6`): **32 kills (5.3 per life: 4, 1, 7, 5, 11, 4), 1 death,
+    no pack ended `cleared`** (5 of 6, 4 of 6, 2 of 6). Kills per engagement 0.97, swings per kill
+    7.2, ground land 72 %. Armed stomps: `target_never_in_reach` 0 of 127 (was 16 of 97); 73 of
+    100 ground hits landed. Per life: 26.3 flees (horde 10.8), health lost 31.9.
+    **Death (s4):** endurance moodle 2, a crawler took 7 stomps (`stomp_no_damage`) with 3 near,
+    then flanked and bitten while fleeing: 98 -> 0 in 37 s, bleeding, no bandage carried
+    (`bleeding_no_bandage`).
+  - **Possibles later (user, 2026-12-06: written up, not scheduled):**
+    - *Bandages into fights:* make or carry 2+ bandages before a pack (the s4 death bled out
+      with none carried; `prep_bandages` only runs when rags are on hand). See 3.10d.
+    - *Crawler give-up sooner:* T0 drops a no-damage crawler after 2 stomps, not 7 (s4: 7 stomps
+      with 3 near, then flanked). With 3.10e: track crawlers apart and keep distance.
+    - *Horde flee:* 10.8-15.3 per life against c15's 3.0. A short stop and look back after the
+      24-tile sprint, so a pack that comes on bunched spreads out, in place of hops that break
+      contact.
+    - *Unconventional assaults:* fence vault and doorway choke, `docs/UNCONVENTIONAL_ASSAULTS.md`.
   - **String out** works mechanically (clumps lose him), but neither leg length leaves one or two out
     ahead: shamblers keep pace with a walk, so the clump either follows together or drops him. Next idea:
     break line of sight (a corner, a fence hop) instead of distance, or go back to 20-tile legs and take
@@ -2171,6 +2245,45 @@ episode looks for one failure and fixes it.
   c3 utility fix. Not yet validated.
 - **Issue 2 (stomp aim):** with `KILL_TECH`, ground hits landed 80 % (c3) and 62 % (c4),
   against kill mode's 54 %. The c1 drift is fixed.
+
+## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
+
+Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie
+7564, 5.4 off, square (8445, 11726). Every `walk_to` to that square acks `failed stopped` ~0.5 s
+after issue (T0 `op_stopped ISWalkToTimedAction`), re-issued every ~0.5 s; Tom stays at
+(8448.5, 11729.5) the whole time, bait `fails` 35+.
+
+Diagnosis (javap / game Lua, 42.22.2):
+
+- `ISWalkToTimedAction:update` calls `forceStop` when `PathFindBehavior2.update` returns
+  `Failed`. In ~0.5 s that is the path request failing (`Failed(Mover)` sets the finder's
+  progress to `failed`); `WalkingOnTheSpot` needs far longer (400 ticks). The game found no
+  path to that square.
+- The pathfinder marks a square `BIT_SOLID` from `isSolid() || isSolidTrans()`
+  (`SquareUpdateTask`): a couch / table / counter square is solid to it. A goal on, or boxed in
+  by, furniture fails at once.
+- Our own router never got a say: `routeFor` hands any walk with a zombie within
+  `ROUTE_THREAT` (6) straight to the game. Its A* (`edgeCost`) would have gone round: it
+  refuses any square that is not `isFree(false)`, which is false on `solid`, `solidtrans`, trees
+  and no-floor squares (moving objects are ignored with `false`).
+- The agent re-issued the identical walk forever: the go loop ignored the ack.
+
+Fix:
+
+- `walk_to adj=N` (0–3) is an ENGAGE walk: `ZBB.Ops.approach` runs Tom's A* (`O.route` with a
+  goal predicate) to the nearest-by-path STANDABLE square (`C.standable`) within N (Chebyshev)
+  of the target, never onto it, round furniture and walls; the game gets the waypoints. Already
+  there: `completed adjacent`. No such square reachable: `failed no_route` (not `stopped`).
+  An agent `walk_to` whose target square is not standable gets `adj=1` automatically; reflex
+  (internal) walks are unchanged.
+- Bait "go" walks send `adj: 1`. `BAIT_GO_FAILS` (3) failed go walks in a row to one target end
+  the bait `no_route`, log `bait_give_up`, and skip that target for `BAIT_SKIP_S` (60 s):
+  `pick_bait`, the fight window, the far list and the hidden list ignore it, unless it comes
+  within `BAIT_ENGAGE`, where it is still fought.
+
+Tests: `tools/test_bridge.py` FURNITURE (couch between Tom and the zombie, couch on the
+zombie's square, boxed in -> `no_route`, adjacent, plain walk unchanged);
+`agent/test_agent.py` GO GIVE-UP. Not yet validated live.
 
 ## Not yet measured against PLAN
 

@@ -751,6 +751,19 @@ BAIT_WAIT_POLLS = 15          # ~1 s each (face + idle): then give up waiting
 BAIT_ENGAGE = 4.0             # = ZBB_Ops.ENGAGE_RANGE: attack accepts it and waits
 BAIT_STALL, BAIT_STALL_POLLS, BAIT_REDRAW = 1.0, 4, 6   # see bait: a stalled bait is drawn again
 BAIT_GO_AFTER = 2             # baits of one target that never came to reach: then go to it
+# FURNITURE (live 20261205_122849_s2): a 'go' walk to a zombie behind a couch
+# 'stopped' ~0.5 s after each issue, 35+ times, Tom never moved. The go walk is
+# now an ENGAGE walk (walk_to adj 1: next to it, routed round furniture; no way
+# -> 'no_route'). BAIT_GO_FAILS failed walks in a row to one target: give it up
+# (bait 'no_route', bait_give_up logged) for BAIT_SKIP_S -- the fight moves on.
+BAIT_GO_FAILS = 3
+BAIT_SKIP_S = 60.0
+
+
+def bait_skipped(ctx, zid) -> bool:
+    """Zombie zid given up (see BAIT_GO_FAILS) and the time not yet over."""
+    until = getattr(ctx, "bait_skip", {}).get(zid)
+    return until is not None and time.time() < until
 
 
 def _zone(ctx, zid):
@@ -780,7 +793,7 @@ def pick_bait(ctx, zs):
     BAIT_ISOLATE first (0, then BAIT_PAIR - 1), one already coming (aware)
     first, then the nearest. A pack with none so loose: its nearest one -- the
     draw only closes to BAIT_AGGRO, so the edge of the pack turns, not all of it."""
-    c = [z for z in zs if not z.get("prone")]
+    c = [z for z in zs if not z.get("prone") and not bait_skipped(ctx, z.get("id"))]
     if not c:
         return None
     near = {id(z): _others_near(ctx, z["x"], z["y"], BAIT_ISOLATE, z.get("id")) for z in c}
@@ -847,7 +860,7 @@ def bait(ctx, z):
     # 10-12 off stood still or drifted out of view (2 lost, 1 timeout): one
     # that has not closed BAIT_STALL tiles in BAIT_STALL_POLLS polls is drawn
     # again (once). A bait cut off (a flee took over) is logged 'aborted'.
-    stall_d, stall_n, redrawn = z["dist"], 0, False
+    stall_d, stall_n, redrawn, go_fails = z["dist"], 0, False, 0
     try:
         for _ in range(BAIT_WAIT_POLLS):
             cur = _zone(ctx, zid)
@@ -860,7 +873,16 @@ def bait(ctx, z):
             else:
                 stall_n += 1
             if go and cur["dist"] > BAIT_ENGAGE and not cur.get("prone"):
-                yield [{"op": "walk_to", "x": int(cur["x"]), "y": int(cur["y"]), "z": zz}]
+                res = yield [{"op": "walk_to", "x": int(cur["x"]), "y": int(cur["y"]), "z": zz, "adj": 1}]
+                go_fails = 0 if ok(res) else go_fails + 1
+                if go_fails >= BAIT_GO_FAILS:
+                    out = "no_route"
+                    if getattr(ctx, "bait_skip", None) is None:
+                        ctx.bait_skip = {}
+                    ctx.bait_skip[zid] = time.time() + BAIT_SKIP_S
+                    ctx.log("bait_give_up", target=zid, dist=round(cur["dist"], 1), walks=go_fails,
+                            reason=reason(res), skip_s=BAIT_SKIP_S)
+                    break
                 continue
             if stall_n >= BAIT_STALL_POLLS and not redrawn and cur["dist"] > BAIT_AGGRO:
                 redrawn, stall_n = True, 0
@@ -897,7 +919,7 @@ def bait(ctx, z):
     finally:
         if out in ("lost", "timeout") and closest > BAIT_ENGAGE:
             fails[zid] = fails.get(zid, 0) + 1
-        elif out != "aborted":
+        elif out not in ("aborted", "no_route"):
             fails.pop(zid, None)
         ctx.log("bait_end", target=zid, outcome=out, closest=round(closest, 1), redrawn=redrawn, go=go)
     return out
@@ -980,7 +1002,7 @@ def hunt(ctx):
 
 # A/B (user, after c24): ZB_TACTIC=c15 runs the c15 tactics (no string-out, no
 # vault) with the later fixes (no-damage ban) kept; default 'vault' = current.
-TACTIC = os.environ.get("ZB_TACTIC", "vault")
+TACTIC = os.environ.get("ZB_TACTIC", "c15")
 STRING_R = 15               # string_out: aware ones this close count
 STRING_N = 3                # a clump: the nearest and STRING_N - 1 others within BAIT_ISOLATE of it
 # c17 (20261205_021240): 20-tile legs lost the WHOLE clump (n 0 after 8 of 10 legs);
@@ -1169,8 +1191,10 @@ def fight_zombies(ctx):
         ctx.log("prep_bandages_end", ok=bool(made), n=bandage_count(ctx))
     nd = _no_dmg(ctx)
     for _ in range(5):
+        # given up (bait_skipped) and not within reach: as if not there
         zs = [z for z in ctx.state["vision"].get("zombies", [])
-              if z["dist"] <= 10 and z.get("reach", True) and z.get("id") not in nd]
+              if z["dist"] <= 10 and z.get("reach", True) and z.get("id") not in nd
+              and (z["dist"] <= BAIT_ENGAGE or not bait_skipped(ctx, z.get("id")))]
         if me(ctx)["health"] < 50:
             return True
         # STRING OUT (user, 2026-12-05: "When a pack chases ... he just needs to
@@ -1187,10 +1211,12 @@ def fight_zombies(ctx):
             # the client knows of (vision.far), a loose one first, until it is
             # in the window; the bait takes it from there.
             m = me(ctx)
-            far = [z for z in ctx.state["vision"].get("far", []) if z.get("z", int(m["z"])) == int(m["z"])]
+            far = [z for z in ctx.state["vision"].get("far", []) if z.get("z", int(m["z"])) == int(m["z"])
+                   and not bait_skipped(ctx, z.get("id"))]
             # c9 s1: one in the window but not reachable (a wall, a closed door): walk
             # toward it, routed (the path finds the way round), cut short (inch)
-            hid = [z for z in ctx.state["vision"].get("zombies", []) if not z.get("reach", True) and z["dist"] <= 10]
+            hid = [z for z in ctx.state["vision"].get("zombies", []) if not z.get("reach", True) and z["dist"] <= 10
+                   and not bait_skipped(ctx, z.get("id"))]
             if not far and hid:
                 h = min(hid, key=lambda z: z["dist"])
                 ctx.log("approach", target=h.get("id"), dist=round(h["dist"], 1), hidden=True)
