@@ -2343,6 +2343,19 @@ Once no zombie is within 12 tiles, Tom searches the unsearched bodies within 8 t
 
 `loot` is the default (`run_session --bodies`).
 
+## Packs left unfought (#6, #57, 2026-12-07)
+
+The "vanishing" packs of #6 did not vanish. In all 13 early "quiet, 0 killed" ends, the server logged "Horde spawned" and no reflex fired. Tom walked or ran 30-49 tiles from the spawn point while the unaware pack stayed put. The harness now logs such an end as `left` (`run_session.PACK_LEFT_R`).
+
+The cause was the evading bonus (scenario #12, "keep going 40 tiles past it"): 151 of 328 `flee_area` picks scored exactly that 0.7. `utility.py` EVADE TACTIC `pack` (`run_session --evade`) drops the bonus while Tom is armed, fit, rested and unwounded.
+
+| Arm (6 lives, same day) | Kills per life | Deaths | Health lost per life | Packs left |
+|---|---|---|---|---|
+| control 20261207_032144 | 5.2 | 1 | 33.9 | 7 |
+| pack 20261207_020135 | 6.5 | 0 | 0.4 | 3 |
+
+`pack` is the default.
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

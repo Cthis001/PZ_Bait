@@ -255,6 +255,11 @@ st11.tick({"x": 10998, "y": 9700}, 200, 100)
 a, m = st11.tick({"x": 10998, "y": 9700}, 204, 100, [25.0])
 check("...quiet respawn (none within 12) -> the usual 10 s first", not a, m)
 
+# #6 PACK LEFT: a quiet end with Tom 30+ from the spawn point is "left"
+check("pack end: Tom 44 from where it was put -> left", RS.pack_end_kind((7824, 11326), (7811, 11284)) == "left")
+check("...12 from it -> quiet", RS.pack_end_kind((7819, 11292), (7811, 11284)) == "quiet")
+check("...spawn point unknown -> quiet", RS.pack_end_kind((0, 0), None) == "quiet")
+
 print()
 print(f"{len(FAILS)} FAILED: {FAILS}" if FAILS else "all passed")
 sys.exit(1 if FAILS else 0)
