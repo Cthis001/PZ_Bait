@@ -983,6 +983,8 @@ def main(argv=None):
                     help="#54 A/B: horde flee route (ZBB_Reflex FLEE TACTIC)")
     ap.add_argument("--ground", default="far", choices=("orig", "far", "settle"),
                     help="#4 A/B: armed ground hits (ZBB_Ops GROUND TACTIC)")
+    ap.add_argument("--bodies", default="loot", choices=("orig", "loot"),
+                    help="#51 A/B: search the fresh kills when calm (agent/routines.py LOOT THE KILLS)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -994,6 +996,7 @@ def main(argv=None):
         os.environ["ZB_KILL_FOCUS"] = "1"        # the --during agent inherits it
     os.environ["ZB_HORDE"] = args.horde          # the --during agent inherits it
     os.environ["ZB_PREP"] = args.prep
+    os.environ["ZB_BODIES"] = args.bodies
     if not preflight(args):
         return 2
     if args.dry_run:

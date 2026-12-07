@@ -72,6 +72,14 @@ end
 -- minutes with 0 bandages.
 function O.ragSource(it)
     local ok, v = pcall(function()
+        -- worn by a LIVE character only. #51 arm 20261206_194547: 87 body searches,
+        -- 0 rags taken -- InventoryItem.isEquipped() is also true for what a corpse
+        -- wears (its container's parent an IsoDeadBody, javap 42.22.2)
+        local c = it.getContainer and it:getContainer()
+        local par = c and c.getParent and c:getParent()
+        if par and instanceof(par, "IsoDeadBody") then
+            return it:hasTag(ItemTag.SHEET) or it:hasTag(ItemTag.RIP_CLOTHING_COTTON)
+        end
         if it:isWorn() or it:isEquipped() then return false end
         return it:hasTag(ItemTag.SHEET) or it:hasTag(ItemTag.RIP_CLOTHING_COTTON)
     end)
@@ -200,6 +208,10 @@ O.TAGS = {
     Bag     = function(it) return O.wearableBag(it) end,
     Rag     = function(it) return O.ragSource(it) end,
     Makeshift = function(it) return O.makeshiftWeapon(it) end,
+    -- #51 (loot the kills): pills, disinfectant, splints -- scripts 42.22.2
+    -- DisplayCategory FirstAid (Pills, PillsVitamins, ...); keys are ItemType base:key
+    Medicine = function(it) return it:getDisplayCategory() == "FirstAid" and not it:isCanBandage() end,
+    Key     = function(it) return instanceof(it, "Key") end,
 }
 
 function O.matches(it, filter)

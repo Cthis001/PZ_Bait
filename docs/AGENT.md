@@ -2331,6 +2331,18 @@ User report: the first ground hit on a downed zombie lands, then Tom turns to a 
 
 Both deaths of the morning arms ended long chains of horde flee legs 140-165 tiles from where the fight began. `ZBB_Reflex` FLEE TACTIC `tether` (`run_session --flee`) bends the route back toward that point: 3.3 kills per life against the control's 5.3, so `orig` stays the default.
 
+## Looting the kills (#51, 2026-12-06)
+
+Once no zombie is within 12 tiles, Tom searches the unsearched bodies within 8 tiles (nearest first, 3 at most). He takes what he still needs: rags, bandages, medicine (DisplayCategory FirstAid), keys (ItemType base:key), a weapon or a bag. A search cut short by a reflex is retried at the next calm moment. A corpse's clothes read `isEquipped()` true (the container's parent is an `IsoDeadBody`, javap 42.22.2), so `ragSource` accepts clothing on a dead body.
+
+| Arm (6 lives) | Kills per life | Deaths | Health lost per life | Notes |
+|---|---|---|---|---|
+| control 20261206_210424 | 2.3 | 1 | 38.2 | |
+| loot 20261206_194547 | 6.0 | 0 | 0.0 | 87 bodies searched, rags not yet taken |
+| loot 20261206_222745 | 5.0 | 0 | 8.7 | items taken in 4 of 6 lives |
+
+`loot` is the default (`run_session --bodies`).
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

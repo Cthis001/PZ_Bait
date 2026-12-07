@@ -1627,6 +1627,49 @@ try:
 except StopIteration:
     a = [{"op": None}]
 check("...ZB_PREP=orig -> worn clothes stay on", a[0]["op"] != "strip", str(a))
+# #51 LOOT THE KILLS (ZB_BODIES=loot): calm, a fresh body 3 off -> search it, take rags / medicine / keys
+R.PREP = "orig"
+R.BODIES = "loot"
+c9, lg9 = _fz([_zz(1, 115.5, 200.5)])
+c9.world.containers["103,200,0"] = {"x": 103, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+c9.world.containers["130,200,0"] = {"x": 130, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+g9 = R.fight_zombies(c9); a = next(g9)
+check("BODIES: calm, a body 3 off -> search_container at it first",
+      a[0]["op"] == "search_container" and (a[0]["x"], a[0]["y"]) == (103, 200), str(a))
+a = g9.send([{"status": "completed"}])
+check("...then take_items with Medicine and Key in the filter",
+      a[0]["op"] == "take_items" and {"Medicine", "Key", "Rag"} <= set(a[0]["filter"]["tags"]), str(a))
+try:
+    a = g9.send([{"status": "completed"}])
+except StopIteration:
+    a = None
+check("...the body 30 off is not searched (outside BODY_R)",
+      not (a and a[0]["op"] == "search_container" and a[0]["x"] == 130)
+      and c9.world.containers["103,200,0"]["searched"], str(a))
+g9.close()
+c9, lg9 = _fz([_zz(1, 115.5, 200.5)])
+c9.world.containers["103,200,0"] = {"x": 103, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+g9 = R.fight_zombies(c9); a = next(g9)
+try:
+    g9.send([{"status": "aborted", "reason": "reflex:flee"}])
+except StopIteration:
+    pass
+g9.close()
+check("...a search cut short by a reflex leaves the body unsearched (tried again when calm)",
+      not c9.world.containers["103,200,0"]["searched"], str(c9.world.containers["103,200,0"]))
+c9, lg9 = _fz([_zz(1, 108.5, 200.5)])
+c9.world.containers["103,200,0"] = {"x": 103, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+a = next(R.fight_zombies(c9))
+check("...one within 12 (not calm) -> no body search", a[0]["op"] != "search_container", str(a))
+R.BODIES = "orig"
+c9, lg9 = _fz([_zz(1, 115.5, 200.5)])
+c9.world.containers["103,200,0"] = {"x": 103, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+try:
+    a = next(R.fight_zombies(c9))
+except StopIteration:
+    a = [{"op": None}]
+check("...ZB_BODIES=orig -> no body search in the fight", a[0]["op"] != "search_container", str(a))
+R.BODIES = "loot"   # the default
 check("hot(): a container by 6 remembered (out of view) is hot",
       R.hot(ctx, {"x": 131, "y": 200, "z": 0}) and not R.hot(ctx, {"x": 70, "y": 200, "z": 0}))
 

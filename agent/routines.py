@@ -455,7 +455,8 @@ def wash(ctx):
 
 
 def loot_building(ctx):
-    got = yield from fetch_weapon(ctx)
+    got = yield from loot_bodies(ctx)      # the fresh kills first (#51)
+    got = (yield from fetch_weapon(ctx)) or got
     got = (yield from loot(ctx, LOOT_TAGS)) or got
     yield from arm(ctx)                 # a weapon just looted goes in hand
     # bandages BEFORE the next fight: ripping takes time a bleeding,
@@ -1182,6 +1183,62 @@ def _leave_no_dmg(ctx, z):
             "z": int(m["z"])}]
 
 
+# LOOT THE KILLS (#51, user 2026-12-06: "Tom needs to loot Zombies for supplies.
+# Their clothing is a source of rags, they may carry pain killers, bags, keys, or
+# they may have weapons"). Crowd arms 2026-12-05/06: no step searched a fresh kill
+# once the area was quiet. Calm (none within BODY_CALM): search the unsearched
+# bodies within BODY_R, nearest first, and take what take_tags still wants of
+# BODY_TAGS. A search cut short by a T0 reflex leaves the body unsearched (the
+# next calm moment tries again). A/B behind run_session --bodies.
+# A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min): loot 20261206_194547 (rags
+# not yet taken: a corpse's clothes read isEquipped) 6.0 kills per life, 0 deaths, 0.0
+# health lost; loot 20261206_222745 5.0, 0, 8.7, items taken in 4 of 6 lives; the
+# same-day control 20261206_210424 2.3, 1, 38.2. loot is the default.
+BODIES = os.environ.get("ZB_BODIES", "loot")
+BODY_R, BODY_CALM, BODY_MAX = 8, 12, 3
+BODY_TAGS = ["Rag", "Bandage", "Medicine", "Key", "Weapon", "Bag"]
+MEDICINE_CARRY = 6
+
+
+def loot_bodies(ctx):
+    """Search the fresh kills nearby (see LOOT THE KILLS). True if one was searched."""
+    if BODIES != "loot":
+        return False
+    if any(z["dist"] <= BODY_CALM for z in ctx.state["vision"].get("zombies", [])):
+        return False
+    m = me(ctx)
+    bodies = [c for c in ctx.world.unsearched(ctx.state, radius=BODY_R) if c.get("type") == "corpse"][:BODY_MAX]
+    did = False
+    for c in bodies:
+        ctx.log("body_search", x=c["x"], y=c["y"], dist=round(math.hypot(c["x"] - m["x"], c["y"] - m["y"]), 1))
+        res = yield [{"op": "search_container", "x": c["x"], "y": c["y"], "z": c["z"]}]
+        if not ok(res):
+            if reason(res).startswith("reflex"):
+                ctx.log("body_search_end", ok=False, reason=reason(res))
+                return did                         # cut short: the next calm moment tries again
+            ctx.world.mark_searched(c)
+            ctx.log("body_search_end", ok=False, reason=reason(res))
+            continue
+        ctx.world.mark_searched(c)
+        did = True
+        want = take_tags(ctx, BODY_TAGS)
+        meds = sum(i.get("n", 1) for i in ctx.state.get("inventory", []) if i.get("med"))
+        if "Medicine" in want and meds >= MEDICINE_CARRY:
+            want.remove("Medicine")
+        c_now, cmax = carry(ctx)
+        room = cmax - c_now
+        took = None
+        if want and room >= 0.3:
+            tres = yield [{"op": "take_items", "x": c["x"], "y": c["y"], "z": c["z"],
+                           "filter": {"tags": want, "max_count": 6, "max_weight": round(min(10.0, room), 2)}}]
+            took = tres[0].get("status") if tres else None
+            if not ok(tres) and reason(tres).startswith("reflex"):
+                ctx.log("body_search_end", ok=False, reason=reason(tres))
+                return did
+        ctx.log("body_search_end", ok=True, tags=want, took=took)
+    return did
+
+
 def fight_idle(ctx, why, **kw):
     ctx.world.fight_idle_until = time.time() + FIGHT_IDLE_S
     ctx.log("fight_idle", why=why, **kw)
@@ -1213,6 +1270,8 @@ def fight_zombies(ctx):
         ctx.log("prep_strip_end", ok=ok(res), reason=reason(res), n=bandage_count(ctx))
     nd = _no_dmg(ctx)
     for _ in range(5):
+        if (yield from loot_bodies(ctx)):      # calm: search the fresh kills (#51)
+            continue
         # given up (bait_skipped) and not within reach: as if not there
         zs = [z for z in ctx.state["vision"].get("zombies", [])
               if z["dist"] <= 10 and z.get("reach", True) and z.get("id") not in nd
