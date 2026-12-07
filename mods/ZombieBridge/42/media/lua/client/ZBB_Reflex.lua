@@ -80,7 +80,7 @@ R.FLEE_DIST   = 9
 R.BREACH_HEALTH = 60
 R.DOOR_NEAR   = 2.5          -- the blocking door must be this close to Tom
 R.COOLDOWN_MS = { eat = 20000, drink = 20000, bandage = 10000, equip = 10000,
-                  breach = 15000, avoid_door = 30000 }
+                  breach = 15000, avoid_door = 30000, regrab = 5000 }
 R.EMERGENCY   = { attack = true, shove = true, flee = true, stomp = true, breach = true,
                   sidestep = true, back_off = true, dodge = true, line_up = true,
                   bandage = true,       -- (the agent's next run_to must not cancel a bandage mid-wrap)
@@ -697,6 +697,53 @@ R.ROUTE_SCAN, R.ROUTE_DIRS, R.ROUTE_ENOUGH, R.ROUTE_AWAY = 30, 16, 8, 8
 R.FLEE_TACTIC = "orig"
 R.TETHER_R, R.TETHER_PEN, R.ROUTE_HOME, R.ANCHOR_RESET_MS = 20, 400, 8, 60000
 R.anchor, R.anchorLast, R.lastTetherLog = nil, nil, nil
+
+-- WEAPON DROPPED (#59; why it falls: ZBB_Ops.findFloorItem). Every eval the
+-- real weapon in hand is remembered; when it leaves his hands and is not in
+-- his inventory (a vault fall, not an unequip) it is looked for on the floor
+-- within DROP_R for up to DROP_LOOK_MS (the world item can show a tick late)
+-- -> R.dropped and a weapon_dropped event, which the agent goes back for.
+-- REGRAB TACTIC (A/B, run_session --regrab): "orig" leaves the floor to the
+-- agent; "grab" picks it up here as soon as none is within REGRAB_SAFE and
+-- it lies within REGRAB_R (after the fall Tom is on his knees beside it).
+R.REGRAB_TACTIC = "orig"
+R.DROP_R, R.DROP_LOOK_MS, R.REGRAB_SAFE, R.REGRAB_R = 2, 3000, 4, 8
+-- DROP TEST (A/B only, run_session --drop-test): falls are rare (one in the
+-- 3-hour baseline), so the arms drop the weapon themselves -- in a flee,
+-- armed, at most once each DROP_TEST_MS -- to measure the recovery.
+R.DROP_TEST, R.DROP_TEST_MS = false, 240000
+R.held, R.dropLook, R.dropped, R.lastDropTest = nil, nil, nil, nil
+function R.watchWeapon(p)
+    if p:isDead() then R.held, R.dropLook, R.dropped = nil, nil, nil return end
+    local w = p:getPrimaryHandItem()
+    if w and instanceof(w, "HandWeapon") and ZBB.Ops.realWeapon(w) then
+        R.held, R.dropLook, R.dropped = w, nil, nil
+        return
+    end
+    if R.held then
+        local lost = R.held
+        R.held = nil
+        local okC, kept = pcall(function() return p:getInventory():containsRecursive(lost) end)
+        if not (okC and kept) then
+            R.dropLook = { it = lost, since = now() }
+        end
+    end
+    local look = R.dropLook
+    if not look then return end
+    local it = look.it
+    local id = it:getID()
+    local f = ZBB.Ops.findFloorItem(p:getX(), p:getY(), p:getZ(),
+        function(x) return x == it or x:getID() == id end, R.DROP_R)
+    if not f and now() - look.since < R.DROP_LOOK_MS then return end
+    R.dropLook = nil
+    local ev = { item = it:getFullType(), id = id, found = f ~= nil, hopping = R.wasHopping == true,
+        x = math.floor(p:getX()), y = math.floor(p:getY()), z = math.floor(p:getZ()) }
+    if f then
+        ev.x, ev.y, ev.z = f.sq:getX(), f.sq:getY(), f.sq:getZ()
+        R.dropped = { item = ev.item, id = id, x = ev.x, y = ev.y, z = ev.z, at = now() }
+    end
+    ZBB.State.event("weapon_dropped", ev)
+end
 function R.hordeRoute(p, t)
     local px, py, pz = p:getX(), p:getY(), p:getZ()
     local awx, awy = 0, 0                     -- away from the horde's middle
@@ -1279,6 +1326,13 @@ function R.eval(p)
         ZBB.State.event("fence_hop", ev)
     end
     R.wasHopping = hopping
+    R.watchWeapon(p)
+    if R.DROP_TEST and c and c.kind == "flee" and not TERMINAL[c.r.status] and armed(p)
+        and (R.lastDropTest == nil or now() - R.lastDropTest >= R.DROP_TEST_MS) then
+        R.lastDropTest = now()
+        pcall(function() p:dropHandItems() end)
+        ZBB.State.event("drop_test", { x = math.floor(p:getX()), y = math.floor(p:getY()) })
+    end
     if surr >= 2 and now() - (R.lastSurrLog or 0) >= 1000 then
         R.lastSurrLog = now()
         ZBB.State.event("reflex", { act = "surrounded", surr = surr, hp = math.floor(hp + 0.5),
@@ -1841,6 +1895,19 @@ function R.eval(p)
         return start(p, "strip", { op = "strip" }, "bleeding_nothing_carried") and "strip" or nil
     end
 
+    -- REGRAB (#59, tactic grab): the dropped weapon, once none is close. Gone
+    -- from the floor (the agent took it, or someone did) -> forgotten.
+    if R.REGRAB_TACTIC == "grab" and not c and R.dropped and not armed(p) and t.dmin > R.REGRAB_SAFE
+        and cooled("regrab") then
+        local d = R.dropped
+        if not ZBB.Ops.findFloorItem(d.x, d.y, d.z, function(x) return x:getID() == d.id end, 1) then
+            R.dropped = nil
+        elseif math.sqrt((d.x + 0.5 - p:getX()) ^ 2 + (d.y + 0.5 - p:getY()) ^ 2) <= R.REGRAB_R then
+            ZBB.Cmd.preemptAgent(p, "reflex:regrab")
+            return start(p, "regrab", { op = "take_floor", x = d.x, y = d.y, z = d.z, item = d.item, id = d.id },
+                "dropped") and "regrab" or nil
+        end
+    end
     -- 3-5. housekeeping: never while something is near, never over the agent
     if c or t.near > 0 or not agentIdle(p) then return nil end
     if bleeding(p) and t.dmin > R.BANDAGE_SAFE and cooled("bandage") and ZBB.Ops.findCarried(p, nil, function(x) return x:isCanBandage() end) then

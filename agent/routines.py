@@ -455,6 +455,7 @@ def wash(ctx):
 
 
 def loot_building(ctx):
+    yield from fetch_dropped(ctx)       # a weapon a fall dropped first (#59)
     got = yield from loot_bodies(ctx)      # the fresh kills first (#51)
     got = (yield from fetch_weapon(ctx)) or got
     got = (yield from loot(ctx, LOOT_TAGS)) or got
@@ -471,6 +472,7 @@ FAR_WATER = 2000.0            # tiles: any remembered clean source beats dying o
 
 
 def find_water(ctx):
+    yield from fetch_dropped(ctx)       # #59: the bat by the fence before the long walk
     if any(i.get("water", 0) > 0 for i in ctx.state.get("inventory", [])):
         res = yield [{"op": "drink"}]
         return ok(res)
@@ -508,6 +510,7 @@ def find_water(ctx):
 
 
 def find_food(ctx):
+    yield from fetch_dropped(ctx)       # #59
     food = first_item(ctx, lambda i: i.get("food"))
     if food and ctx.state["self"].get("stats", {}).get("hunger", 0) > 0.1:
         res = yield [{"op": "eat", "item": food["id"]}]
@@ -713,10 +716,49 @@ def flee_area(ctx):
     return False
 
 
+# WEAPON DROPPED (#59, 3-hour baseline 20261207_064336_s1): a running vault
+# that trips drops the bat (ZBB_Ops.findFloorItem); it lay by the fence and
+# Tom went 75 min unarmed. REGRAB (run_session --regrab) fetch or grab: no
+# real weapon held or carried, the drop (world.dropped) on his floor within
+# DROP_FETCH_R and under DROP_TTL_S old, none within BODY_CALM -> walk back
+# and pick it up (op take_floor). grab also has T0 take it at once when clear.
+REGRAB = os.environ.get("ZB_REGRAB", "orig")
+DROP_FETCH_R, DROP_TTL_S = 60, 1800
+
+
+def fetch_dropped(ctx):
+    """Go back for the weapon a fall knocked out of his hands. True if taken."""
+    d = ctx.world.dropped
+    if REGRAB == "orig" or not d:
+        return False
+    if time.time() - d["t"] > DROP_TTL_S or "Weapon" not in take_tags(ctx, ["Weapon"]):
+        ctx.world.dropped = None                 # too old, or armed again some other way
+        return False
+    if any(z["dist"] <= BODY_CALM for z in ctx.state["vision"].get("zombies", [])):
+        return False
+    m = me(ctx)
+    dist = math.hypot(d["x"] + 0.5 - m["x"], d["y"] + 0.5 - m["y"])
+    if d["z"] != int(m.get("z", 0)) or dist > DROP_FETCH_R:
+        return False
+    ctx.log("fetch_dropped", x=d["x"], y=d["y"], item=d["item"], dist=round(dist, 1))
+    if dist > INTENT_LEG and not (yield from approach(ctx, d["x"], d["y"], d["z"])):
+        ctx.log("fetch_dropped_end", ok=False, reason="approach")
+        return False
+    take = {"op": "take_floor", "x": d["x"], "y": d["y"], "z": d["z"], "item": d["item"]}
+    if d.get("id") is not None:
+        take["id"] = d["id"]
+    res = yield [take]
+    if ok(res) or not reason(res).startswith("reflex"):
+        ctx.world.dropped = None                 # taken, or gone: not chased twice
+    ctx.log("fetch_dropped_end", ok=ok(res), reason=reason(res))
+    return ok(res)
+
+
 def arm(ctx):
     """Hold a carried weapon (live run 2: 30 bare-hand 'attacks' while a
     weapon sat in the bag; the reflex layer only arms Tom when the agent is
     idle, and the agent never was)."""
+    yield from fetch_dropped(ctx)       # the one a fall knocked loose first (#59)
     if ctx.state["self"].get("equipped", {}).get("primary"):
         return True
     w = first_item(ctx, lambda i: i.get("weapon")) or first_item(ctx, lambda i: i.get("makeshift"))
