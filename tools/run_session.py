@@ -224,6 +224,19 @@ PACK_QUIET_S = 20            # --pack: none within 30 this long = the pack is ov
 PACK_MIN_LIFE_S = 30         # --pack: a pack lives at least this long
 PACK_CLEAR_R = 40            # --pack: removezombies radius before each new pack
 PACK_LIVE_MAX = 14           # --pack: spawned - killed cap (lost packs pile up)
+# PACK LEFT (#6): 11 of 58 packs over the 2026-12-06 arms ended "quiet, 0 killed" in
+# 31-86 s. The packs did not vanish: the server logged "Horde spawned", and in each
+# case Tom walked or ran away (flee_area, loot_building) 30+ tiles from where it was
+# put, while the unaware pack stayed. A quiet end with Tom past PACK_LEFT_R from
+# the spawn point is logged "left", not "quiet".
+PACK_LEFT_R = 30
+
+
+def pack_end_kind(me_xy, at_xy):
+    """'left' when Tom is past PACK_LEFT_R from where the pack was put, else 'quiet'."""
+    if not at_xy:
+        return "quiet"
+    return "left" if math.hypot(me_xy[0] - at_xy[0], me_xy[1] - at_xy[1]) > PACK_LEFT_R else "quiet"
 RUNS = os.path.join(HERE, "learning", "runs")
 CLIENT_EXE = "ProjectZomboid64.exe"
 
@@ -668,7 +681,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                             if now_t - pack["quiet"] >= PACK_QUIET_S and now_t - pack["t"] >= PACK_MIN_LIFE_S:
                                 k = kills_since(run_dir, pack["t"])
                                 pack["killed"] += k
-                                log(f"PACK end #{pack['count']}: quiet, {k} of {pack['n']} killed "
+                                kind = pack_end_kind((sj["self"]["x"], sj["self"]["y"]), pack.get("at"))
+                                log(f"PACK end #{pack['count']}: {kind}, {k} of {pack['n']} killed "
                                     f"in {now_t - pack['t']:.0f} s")
                                 spawn = True
                         else:
@@ -696,7 +710,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                             server.command(f"createhorde2 -x {x} -y {y} -z {z} -count {n} -radius 2")
                             pack["count"] += 1
                             pack["spawned"] += n
-                            pack.update(t=now_t, n=n, quiet=None)
+                            pack.update(t=now_t, n=n, quiet=None, at=(x, y))
                             log(f"PACK #{pack['count']}: {n} at {x},{y},{z} ({args.pack_dist} tiles off)")
             # CLEAR ZOMBIES (--clear-zombies R): the server console's
             # removezombies over a (2R+1)^2 square around Tom, read from
@@ -985,6 +999,8 @@ def main(argv=None):
                     help="#4 A/B: armed ground hits (ZBB_Ops GROUND TACTIC)")
     ap.add_argument("--bodies", default="loot", choices=("orig", "loot"),
                     help="#51 A/B: search the fresh kills when calm (agent/routines.py LOOT THE KILLS)")
+    ap.add_argument("--evade", default="pack", choices=("orig", "pack"),
+                    help="#57 A/B: no 40-tile evade after a flee while fit to work the pack (agent/utility.py EVADE TACTIC)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -997,6 +1013,7 @@ def main(argv=None):
     os.environ["ZB_HORDE"] = args.horde          # the --during agent inherits it
     os.environ["ZB_PREP"] = args.prep
     os.environ["ZB_BODIES"] = args.bodies
+    os.environ["ZB_EVADE"] = args.evade
     if not preflight(args):
         return 2
     if args.dry_run:

@@ -296,6 +296,16 @@ _sa = U.urgencies(dict(_fc, armed=True))
 check("...armed -> no chase boost (the fight goal handles a pair)", _sa["flee_area"] < _sa["find_food"], str(_sa["flee_area"]))
 _s1 = U.urgencies(dict(_fc, chasers=1, health=90.0))
 check("...one chaser at full health -> no boost (the reflex shoves a lone one)", _s1["flee_area"] < 0.5, str(_s1["flee_area"]))
+# #57 EVADE TACTIC pack: armed and fit, evading -> no 0.7 bonus; hurt -> bonus stays
+_fp = dict(_fa, evading=True, health=100.0, endur=0, wounded=False, pressure=0.3)
+U.EVADE_TACTIC = "orig"
+_eo = U.urgencies(_fp)["flee_area"]
+U.EVADE_TACTIC = "pack"
+_ep, _eh = U.urgencies(_fp)["flee_area"], U.urgencies(dict(_fp, health=60.0))["flee_area"]
+U.EVADE_TACTIC = "pack"   # the default
+check("EVADE pack: armed and fit, evading -> flee_area loses the 0.7 (orig keeps it)",
+      _eo >= 0.7 and _ep < 0.1, str((_eo, _ep)))
+check("...health 60 (not fit for the pack) -> evading bonus stays", _eh >= 0.7, str(_eh))
 _fe = dict(_fu, evading=True)
 check("...evading a chase -> no boost", U.urgencies(_fe)["loot_building"] == U.urgencies(dict(_fe, armed=True))["loot_building"])
 # sprint v8 (gate #17 FAIL, 16/in-game h): heal <-> flee and flee <-> loot as zombies crossed 10/30 tiles

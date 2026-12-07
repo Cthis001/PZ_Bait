@@ -87,6 +87,17 @@ REST_HP, REST_CALM_FLOOR = 50.0, 0.6
 # holds to PACK_FIGHT_TOP (~9 at 12 tiles) and the agent's flee starts at
 # PACK_FLEE_FROM, unwounded. T0 still flees a flank, a crowd within 6, two on him.
 PACK_HP, PACK_FIGHT, PACK_FIGHT_TOP, PACK_FLEE_FROM = 70.0, 0.7, 4.5, 3.5
+# EVADE TACTIC (#57, A/B behind run_session --evade). 151 of 328 flee_area picks
+# over the 2026-12-06/07 arms scored exactly the evading bonus (0.7): after a T0
+# flee, scenario #12's "keep going 40 tiles past it" walked an armed, fit Tom away
+# from an unaware pack, which was then never fought (the harness's "left" ends).
+#   orig  as above
+#   pack  no evading bonus while the pack conditions hold (armed, health >= PACK_HP,
+#         rested, unwounded): the fight goal works the pack; T0 still flees a crowd
+# A/B 2026-12-07 (6 lives each, packs 5-9, bat, 9 min): pack 20261207_020135 6.5 kills
+# per life, 0 deaths, 0.4 health lost per life, 3 packs left unfought; the same-day
+# control 20261207_032144 5.2, 1 death, 33.9, 7 left. pack is the default.
+EVADE_TACTIC = os.environ.get("ZB_EVADE", "pack")
 PRESSURE_FALL_S = 15.0
 NOT_BUILT = {"forage": "op not built (ISSearchManager)", "craft_item": "no useful recipe chosen yet"}
 
@@ -213,7 +224,7 @@ def urgencies(f: dict) -> dict:
         # smooth; hurt adds up to 0.5 scaled by how much is about
         "flee_area": clamp((P - (PACK_FLEE_FROM if pack_ok else 1.25)) / 3.0) + 0.5 * hurt * clamp(P)
                      # scenario #12: chased -> keep going 40 tiles past it before any task
-                     + (0.7 if f.get("evading") else 0.0)
+                     + (0.7 if f.get("evading") and not (EVADE_TACTIC == "pack" and pack_ok) else 0.0)
                      + (CHASED_FLEE if chased_unarmed(f) else 0.0),
         # a few about (P 0.4-1.5) and armed and well: fight; tapering off
         # toward a crowd (P 2.5) and toward 50 health
