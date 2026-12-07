@@ -1,0 +1,5 @@
+- Work on a branch named `<name>/<topic>`, never directly on `main`, and open a PR.
+- Keep each file's line endings exactly as they are and check byte counts before committing.
+- Never edit repo files with `sed -i`.
+- Verify game facts by extracting `projectzomboid.jar` to a scratch folder and reading classes with `javap -p`.
+- Fill in the PR template with the behaviour change, the motivating episode and the measured result.

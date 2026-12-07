@@ -1164,6 +1164,11 @@ ItemTag.SHEET, ItemTag.RIP_CLOTHING_COTTON = "SHEET", "COTTON"
 lua.execute("_INV_SAVE2 = _INV; _INV = { _cloth('Base.Tshirt_White', 'COTTON', false), _cloth('Base.Tshirt_Black', 'COTTON', true) }")
 check("ragSource: unworn cotton shirt yes, WORN one no",
       lua.eval("ZBB.Ops.ragSource(_INV[1])") is True and lua.eval("ZBB.Ops.ragSource(_INV[2])") is False)
+lua.execute("""_CORPSE_SHIRT = _cloth('Base.Tshirt_Grey', 'COTTON', false)
+_CORPSE_SHIRT.isEquipped = function() return true end
+_CORPSE_SHIRT.getContainer = function() return { getParent = function() return { _class = 'IsoDeadBody' } end } end""")
+check("ragSource (#51): a shirt a CORPSE wears (isEquipped true, parent IsoDeadBody) -> yes",
+      lua.eval("ZBB.Ops.ragSource(_CORPSE_SHIRT)") is True)
 inv = json.loads(lua.eval("ZBB.State.build(_PLAYER)"))["inventory"]
 check("state marks the unworn shirt 'rag'", any(i["id"] == "Base.Tshirt_White" and i.get("rag") for i in inv)
       and not any(i["id"] == "Base.Tshirt_Black" and i.get("rag") for i in inv), str(inv))
@@ -1575,6 +1580,12 @@ def run_now(actions):   # issued at the mock clock (long tick runs outlive NOW +
     proc(json.dumps(env(actions, seq=SEQ[0], issued_ms=int(lua.eval("_MS")))))
     return st_of(SEQ[0])
 
+
+# #51 take filter tags: Medicine = FirstAid but not a bandage; Key = a Key item
+check("TAGS Medicine: pills (FirstAid) yes, a bandage (FirstAid) no, junk no",
+      lua.eval("ZBB.Ops.TAGS.Medicine(_thing('Base.Pills', { cat = 'FirstAid' }))") is True
+      and lua.eval("ZBB.Ops.TAGS.Medicine(_thing('Base.Bandage', { cat = 'FirstAid', bandage = true }))") is False
+      and lua.eval("ZBB.Ops.TAGS.Medicine(_thing('Base.Spoon'))") is False)
 
 # #4 GROUND TACTIC settle: still falling -> orig swings, settle waits it out
 lua.execute("_MS_GT = _MS")   # restored after: later tests issue at NOW

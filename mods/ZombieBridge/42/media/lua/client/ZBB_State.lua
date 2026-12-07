@@ -249,6 +249,11 @@ local function putInventory(p)
             if ZBB.Ops and ZBB.Ops.cleanBandage and not ZBB.Ops.cleanBandage(it) then a.dirty = true end
         end
         if where ~= "worn" and ZBB.Ops and ZBB.Ops.ragSource and ZBB.Ops.ragSource(it) then a.rag = true end
+        -- #51: medicine (DisplayCategory FirstAid, not a bandage) and keys
+        pcall(function()
+            if not a.bandage and it:getDisplayCategory() == "FirstAid" then a.med = true end
+            if instanceof(it, "Key") then a.key = true end
+        end)
         -- worn cotton the strip op could take off and rip (#43 prep)
         if where == "worn" then
             local okC, cot = pcall(function() return it:hasTag(ItemTag.RIP_CLOTHING_COTTON) end)
@@ -296,6 +301,8 @@ local function putInventory(p)
         if a.cotton then put(',"cotton":true') end
         if a.water then put(',"water":') put(num(a.water)) end
         if a.bag then put(',"bag":true') end
+        if a.med then put(',"med":true') end
+        if a.key then put(',"key":true') end
         if a.where ~= "inv" then put(',"in":') put(q(a.where)) end
         put('}')
     end
