@@ -1128,6 +1128,26 @@ O.ARM_ALONG, O.ARM_OUT, O.ARM_TOL = 0.9, 0.85, 0.3
 -- the ROOT: 0.6 -> 14 of 21 landed. a7: RADIAL stance -- ARM_RADIAL from the
 -- root on whatever side Tom is, and no MinRange step-back for a ground hit.
 O.ARM_RADIAL, O.ARM_RADIAL_TOL = 0.65, 0.15
+-- GROUND TACTIC (#4, A/B behind run_session --ground; user 2026-12-06: "first hit
+-- lands but then the aim shift happens, misses next few and tom moves over and
+-- misses again only to walk away"). Six arms that day, 307 bat ground hits: the
+-- first hit good (0.2+) 34 %, later ones 22-25 %, and he does not move after the
+-- first (moved 0). Follow-ups with the head guess under 1.6 off: 1 of 25 did
+-- damage (under 1.3: 0 of 15); 1.6-1.9 off: 32 %. Hits while it is still
+-- falling (ZombieFallDownState): 8 % good, 0.06 a hit.
+--   orig    as above
+--   far     the radial stance is also wrong when the head guess is under
+--           ARM_HEAD_MIN off: walk round to the point ARM_RADIAL from the root
+--           whose direction has cosine ARM_HEAD_COS with the head axis (the feet
+--           side, ~1.68 from the guess), on the side he already is
+--   settle  wait out ZombieFallDownState, SETTLE_WAIT_MS at most
+-- A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min, same-day control 20261206_141318):
+-- kills per life orig 5.3, far 6.0, settle 4.0; deaths 1 / 0 / 0; health lost per life
+-- 19.2 / 0.7 / 7.9. Ground hits per kill finished on the ground: orig 3.6 (90 for 25),
+-- far 1.8 (56 for 31, 36 re-stands); no-damage give-ups 8 / 3 / 6. Waiting out the
+-- fall let them get up (settle: 0.07 a first hit). far is the default.
+O.GROUND_TACTIC = "far"
+O.ARM_HEAD_MIN, O.ARM_HEAD_COS = 1.6, -0.8
 function O.zstate(z)
     local ok, n = pcall(function() return (tostring(z:getCurrentState()):gsub("^.*%.", ""):gsub("@.*$", "")) end)
     return ok and n or "?"
@@ -1178,6 +1198,22 @@ IMPL.stomp = function(p, a)
             local wy = z:getY() + cdy / l * O.ARM_RADIAL
             pp:faceLocation(hx, hy)
             far = math.abs(cd - O.ARM_RADIAL) > O.ARM_RADIAL_TOL
+            if O.GROUND_TACTIC == "far" and (ux ~= 0 or uy ~= 0) then
+                local edx, edy = pp:getX() - hx, pp:getY() - hy
+                if math.sqrt(edx * edx + edy * edy) < O.ARM_HEAD_MIN then
+                    -- his direction from the root, turned to the feet side
+                    local vx, vy = cdx / l, cdy / l
+                    local along = vx * ux + vy * uy
+                    local qx, qy = vx - along * ux, vy - along * uy
+                    local ql = math.sqrt(qx * qx + qy * qy)
+                    if ql < 0.01 then qx, qy, ql = -uy, ux, 1 end
+                    local side = math.sqrt(1 - O.ARM_HEAD_COS * O.ARM_HEAD_COS)
+                    vx = O.ARM_HEAD_COS * ux + side * qx / ql
+                    vy = O.ARM_HEAD_COS * uy + side * qy / ql
+                    wx, wy = z:getX() + vx * O.ARM_RADIAL, z:getY() + vy * O.ARM_RADIAL
+                    far, r.restand = true, true
+                end
+            end
             if far then waistGoal = { wx, wy } end
         elseif a.waist and not armed then
             r.waist = true
@@ -1250,6 +1286,10 @@ IMPL.stomp = function(p, a)
         if a.waist and armed and O.zstate(z) == "StaggerBackState" then
             settleT = settleT or now
             if now - settleT < O.STAGGER_WAIT_MS then return nil end
+        end
+        if armed and O.GROUND_TACTIC == "settle" and O.zstate(z) == "ZombieFallDownState" then
+            settleT = settleT or now
+            if now - settleT < O.SETTLE_WAIT_MS then return nil end
         end
         if settleT then r.settle_ms = now - settleT end
         r.sd = math.floor(cd * 100 + 0.5) / 100           -- Tom to its middle at the swing

@@ -462,6 +462,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         "reflex": "1" if args.reflex else "0",
         "kill_focus": "1" if args.kill_focus else "0",
         "horde_tactic": args.horde,
+        "flee_tactic": args.flee,
+        "ground_tactic": args.ground,
         **({"reflex_test_thirst": args.reflex_test_stats, "reflex_test_hunger": args.reflex_test_stats}
            if args.reflex_test_stats is not None else {}),
         "host": args.host, "port": args.port, "user": args.user,
@@ -977,6 +979,10 @@ def main(argv=None):
                     help="#42 A/B: horde tactic (ZBB_Reflex HORDE TACTIC; ZBB_Reflex LOOK BACK)")
     ap.add_argument("--prep", default="strip", choices=("orig", "strip"),
                     help="#43 A/B: bandage prep before a fight (agent/routines.py PREP FROM A SHIRT)")
+    ap.add_argument("--flee", default="orig", choices=("orig", "tether"),
+                    help="#54 A/B: horde flee route (ZBB_Reflex FLEE TACTIC)")
+    ap.add_argument("--ground", default="far", choices=("orig", "far", "settle"),
+                    help="#4 A/B: armed ground hits (ZBB_Ops GROUND TACTIC)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 

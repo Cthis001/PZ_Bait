@@ -2317,6 +2317,20 @@ death bled out with nothing to bandage.
     ~15 s. No bleed was left open; the bandages played no part.
 - **Result:** more kills and less than half the health lost. **strip is the default.**
 
+## Ground hits and flee chains (#4, #54, 2026-12-06)
+
+User report: the first ground hit on a downed zombie lands, then Tom turns to a new head guess, misses or does nothing, and walks away. 307 bat ground hits over six arms: follow-ups with the head guess under 1.6 tiles off did damage 1 time in 25, and Tom never moved after the first hit. `ZBB_Ops` GROUND TACTIC (`run_session --ground`):
+
+| Arm (6 lives, same-day control) | Kills per life | Deaths | Health lost per life | Ground hits per ground kill |
+|---|---|---|---|---|
+| orig 20261206_141318 | 5.3 | 1 | 19.2 | 3.6 |
+| far 20261206_153237 | 6.0 | 0 | 0.7 | 1.8 |
+| settle 20261206_165443 | 4.0 | 0 | 7.9 | 2.4 |
+
+`far` (walk round to the feet side when the head guess is too close) is the default. `settle` (wait out the fall) let them get back up.
+
+Both deaths of the morning arms ended long chains of horde flee legs 140-165 tiles from where the fight began. `ZBB_Reflex` FLEE TACTIC `tether` (`run_session --flee`) bends the route back toward that point: 3.3 kills per life against the control's 5.3, so `orig` stays the default.
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

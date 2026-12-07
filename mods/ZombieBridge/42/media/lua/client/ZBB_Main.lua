@@ -53,6 +53,8 @@ function ZBB.checkGate()
         ZBB.Reflex.TEST_HUNGER = tonumber(cfg.reflex_test_hunger or "")
         ZBB.Reflex.KILL_FOCUS = cfg.kill_focus == "1"      -- see ZBB_Reflex KILL_FOCUS
         ZBB.Reflex.HORDE_TACTIC = cfg.horde_tactic or "orig"   -- see ZBB_Reflex HORDE TACTIC
+        ZBB.Reflex.FLEE_TACTIC = cfg.flee_tactic or "orig"     -- see ZBB_Reflex FLEE TACTIC (#54)
+        ZBB.Ops.GROUND_TACTIC = cfg.ground_tactic or "far"   -- see ZBB_Ops GROUND TACTIC (#4)
     end
 end
 

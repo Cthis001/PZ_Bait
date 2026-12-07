@@ -681,12 +681,34 @@ end
 -- most directly away from the horde's middle (ROUTE_AWAY per unit of cosine:
 -- running across their front lets them cut the corner). nil: none clear.
 R.ROUTE_SCAN, R.ROUTE_DIRS, R.ROUTE_ENOUGH, R.ROUTE_AWAY = 30, 16, 8, 8
+--- FLEE TACTIC (#54, A/B behind run_session --flee). Both deaths of 2026-12-06
+-- (20261206_055748_s4, 20261206_095915_s6) ended a ~40 s chain of horde flee legs
+-- 140-165 tiles from where the fight began: each leg ran into more of them (the
+-- horde count 3 -> 26), re-planned every second at 1-2 tiles a leg, bitten, dragged
+-- down from 100 health. Nothing kept the chain near ground he knew.
+--   orig    as above
+--   tether  the anchor is where horde mode began (reset after ANCHOR_RESET_MS with
+--           none); beyond TETHER_R of it, a heading that leads further away (cosine
+--           toward the anchor < 0) loses TETHER_PEN (whole tiles of clearance x 100),
+--           and every heading gains ROUTE_HOME per unit of cosine toward it
+-- A/B 2026-12-06 (6 lives each, same-day control 20261206_141318): kills per life orig
+-- 5.3, tether 3.3; deaths 1 / 0; health lost per life 19.2 / 12.5. Fewer kills (threats
+-- left alive come first), so orig stays the default; tether stays selectable.
+R.FLEE_TACTIC = "orig"
+R.TETHER_R, R.TETHER_PEN, R.ROUTE_HOME, R.ANCHOR_RESET_MS = 20, 400, 8, 60000
+R.anchor, R.anchorLast, R.lastTetherLog = nil, nil, nil
 function R.hordeRoute(p, t)
     local px, py, pz = p:getX(), p:getY(), p:getZ()
     local awx, awy = 0, 0                     -- away from the horde's middle
     for _, z in ipairs(t and t.hList or {}) do awx, awy = awx + px - z:getX(), awy + py - z:getY() end
     local al = math.sqrt(awx * awx + awy * awy)
     if al > 0.01 then awx, awy = awx / al, awy / al else awx, awy = 0, 0 end
+    local thx, thy, thd = 0, 0, 0               -- toward the anchor (FLEE TACTIC tether)
+    if R.FLEE_TACTIC == "tether" and R.anchor then
+        thx, thy = R.anchor.x - px, R.anchor.y - py
+        thd = math.sqrt(thx * thx + thy * thy)
+        if thd > R.TETHER_R then thx, thy = thx / thd, thy / thd else thx, thy, thd = 0, 0, 0 end
+    end
     local zz = math.floor(pz)
     local zs = {}
     local list = getCell():getZombieList()
@@ -700,6 +722,7 @@ function R.hordeRoute(p, t)
         end
     end
     local best, bx, by, bestKey = nil, nil, nil, -1
+    local rawX, rawY, rawKey = nil, nil, -1e9   -- the pick without the tether (logged)
     for i = 0, R.ROUTE_DIRS - 1 do
         local a = i * 2 * math.pi / R.ROUTE_DIRS
         local ux, uy = math.cos(a), math.sin(a)
@@ -719,10 +742,20 @@ function R.hordeRoute(p, t)
                     end
                     local key = math.floor(math.min(clear, R.ROUTE_ENOUGH)) * 100 + dist
                         + R.ROUTE_AWAY * (ux * awx + uy * awy)
+                    if key > rawKey then rawX, rawY, rawKey = x, y, key end
+                    if thd > 0 then
+                        local hc = ux * thx + uy * thy
+                        key = key + R.ROUTE_HOME * hc - (hc < 0 and R.TETHER_PEN or 0)
+                    end
                     if key > bestKey then best, bx, by, bestKey = true, x, y, key end
                 end
             end
         end
+    end
+    if best and thd > 0 and (bx ~= rawX or by ~= rawY)
+        and (not R.lastTetherLog or now() - R.lastTetherLog >= 2000) then
+        R.lastTetherLog = now()
+        ZBB.State.event("reflex", { act = "tether", d = math.floor(thd + 0.5), x = bx, y = by, rx = rawX, ry = rawY })
     end
     if best then return bx, by, zz end
     return nil
@@ -1066,7 +1099,7 @@ function R.eval(p)
             end
             local ev = { act = c.kind, status = c.r.status, reason = c.r.reason,
                 dur_ms = now() - c.t, moved = mv, hits = c.r.hits, hp_lost = lost, faced = faced,
-                face_min = faceMin, aim = c.r.aim, side = c.r.side, waist = c.r.waist, sd = c.r.sd, hd = c.r.hd, zst = c.r.zst, zfl = c.r.zfl, settle_ms = c.r.settle_ms, d0 = c.r.d0, backed = c.r.backed, armside = c.r.armside, both = c.r.both, start_ms = c.moveMs }
+                face_min = faceMin, aim = c.r.aim, side = c.r.side, waist = c.r.waist, sd = c.r.sd, hd = c.r.hd, zst = c.r.zst, zfl = c.r.zfl, settle_ms = c.r.settle_ms, restand = c.r.restand, d0 = c.r.d0, backed = c.r.backed, armside = c.r.armside, both = c.r.both, start_ms = c.moveMs }
             if c.zid then R.blowFields(p, c, ev) end
             ZBB.State.event("reflex_end", ev)
             if (c.kind == "attack" or c.kind == "shove") and c.target and c.r.hits ~= nil
@@ -1302,6 +1335,16 @@ function R.eval(p)
     local hordeOn = R.hordeUntil ~= nil and now() < R.hordeUntil
         and t.horde > holdMin
     t.hordeFlee = hordeOn
+    -- FLEE TACTIC tether: where this run of horde mode began
+    if hordeOn then
+        if not R.anchor or not R.anchorLast or now() - R.anchorLast > R.ANCHOR_RESET_MS then
+            R.anchor = { x = p:getX(), y = p:getY() }
+            if R.FLEE_TACTIC == "tether" then
+                ZBB.State.event("reflex", { act = "anchor", x = math.floor(p:getX()), y = math.floor(p:getY()) })
+            end
+        end
+        R.anchorLast = now()
+    end
     -- LOOK BACK (HORDE TACTIC look): note where the pack is; arm the look when horde mode ends
     if hordeOn then
         local sx, sy, n = 0, 0, 0
