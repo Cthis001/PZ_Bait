@@ -1669,6 +1669,7 @@ try:
 except StopIteration:
     a = [{"op": None}]
 check("...ZB_BODIES=orig -> no body search in the fight", a[0]["op"] != "search_container", str(a))
+R.BODIES = "loot"   # the default
 check("hot(): a container by 6 remembered (out of view) is hot",
       R.hot(ctx, {"x": 131, "y": 200, "z": 0}) and not R.hot(ctx, {"x": 70, "y": 200, "z": 0}))
 

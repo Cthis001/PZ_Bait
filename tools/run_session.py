@@ -983,7 +983,7 @@ def main(argv=None):
                     help="#54 A/B: horde flee route (ZBB_Reflex FLEE TACTIC)")
     ap.add_argument("--ground", default="far", choices=("orig", "far", "settle"),
                     help="#4 A/B: armed ground hits (ZBB_Ops GROUND TACTIC)")
-    ap.add_argument("--bodies", default="orig", choices=("orig", "loot"),
+    ap.add_argument("--bodies", default="loot", choices=("orig", "loot"),
                     help="#51 A/B: search the fresh kills when calm (agent/routines.py LOOT THE KILLS)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)

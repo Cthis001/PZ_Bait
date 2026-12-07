@@ -1190,7 +1190,11 @@ def _leave_no_dmg(ctx, z):
 # bodies within BODY_R, nearest first, and take what take_tags still wants of
 # BODY_TAGS. A search cut short by a T0 reflex leaves the body unsearched (the
 # next calm moment tries again). A/B behind run_session --bodies.
-BODIES = os.environ.get("ZB_BODIES", "orig")
+# A/B 2026-12-06 (6 lives each, packs 5-9, bat, 9 min): loot 20261206_194547 (rags
+# not yet taken: a corpse's clothes read isEquipped) 6.0 kills per life, 0 deaths, 0.0
+# health lost; loot 20261206_222745 5.0, 0, 8.7, items taken in 4 of 6 lives; the
+# same-day control 20261206_210424 2.3, 1, 38.2. loot is the default.
+BODIES = os.environ.get("ZB_BODIES", "loot")
 BODY_R, BODY_CALM, BODY_MAX = 8, 12, 3
 BODY_TAGS = ["Rag", "Bandage", "Medicine", "Key", "Weapon", "Bag"]
 MEDICINE_CARRY = 6
