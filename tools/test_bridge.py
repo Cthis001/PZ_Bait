@@ -1569,6 +1569,39 @@ ticks(60)
 check("...still staggering back -> waits (no swing in 160 ms), then swings once STAGGER_WAIT_MS is out",
       _a0 == 0 and lua.eval("_ATTACKS") >= 1 and "ISWalkToTimedAction" not in queue_types(),
       str((_a0, lua.eval("_ATTACKS"), st_of(SEQ[0]), queue_types())))
+def run_now(actions):   # issued at the mock clock (long tick runs outlive NOW + ttl)
+    SEQ[0] += 1
+    lua.execute("_QUEUE = {}; _QOBJ.current = nil")
+    proc(json.dumps(env(actions, seq=SEQ[0], issued_ms=int(lua.eval("_MS")))))
+    return st_of(SEQ[0])
+
+
+# #4 GROUND TACTIC settle: still falling -> orig swings, settle waits it out
+lua.execute("_MS_GT = _MS")   # restored after: later tests issue at NOW
+for _tac in ("orig", "settle"):
+    lua.execute('_ATTACKS = 0; _QUEUE = {}; _QOBJ.current = nil; ZBB.Ops.GROUND_TACTIC = "%s"; _ZOMBIES[1].getCurrentState = function() return "zombie.ai.states.ZombieFallDownState@1" end' % _tac)
+    run_now([{"op": "stomp", "waist": True}]); ticks(10)
+    _a0 = lua.eval("_ATTACKS")
+    check("GROUND TACTIC %s: armed, the zombie still falling -> %s" % (_tac, "swings at once" if _tac == "orig" else "waits (no swing in 100 ms)"),
+          (_a0 >= 1) == (_tac == "orig"), str((_a0, st_of(SEQ[0]))))
+    ticks(130)
+check("...settle: swings once SETTLE_WAIT_MS is out", lua.eval("_ATTACKS") >= 1, str((lua.eval("_ATTACKS"), st_of(SEQ[0]))))
+# #4 GROUND TACTIC far: at the radial stance but the head guess 0.45 off -> walk round to the feet side
+lua.execute("""_ZOMBIES[1].getCurrentState = nil; _ZOMBIES[1].getForwardDirection = function() return { getX = function() return 1 end, getY = function() return 0 end } end""")
+lua.execute("_SAVEPF = ISPathFindAction; ISPathFindAction = { pathToLocationF = function(self, p, x, y, z) return { Type = 'ISPathFindAction', _fx = x, _fy = y } end }")
+for _tac in ("orig", "far"):
+    lua.execute('_ATTACKS = 0; _QUEUE = {}; _QOBJ.current = nil; ZBB.Ops.GROUND_TACTIC = "%s"' % _tac)
+    run_now([{"op": "stomp", "waist": True}]); ticks(10)
+    _a0, _q = lua.eval("_ATTACKS"), queue_types()
+    if _tac == "orig":
+        check("GROUND TACTIC orig: radial stance, head guess 0.45 off -> swings from there", _a0 >= 1, str((_a0, _q)))
+    else:
+        _gx = lua.eval("_QUEUE[#_QUEUE] and (_QUEUE[#_QUEUE]._fx or (_QUEUE[#_QUEUE]._sq and _QUEUE[#_QUEUE]._sq._x))")
+        check("...far: no swing, walks round to the feet side (past the root, away from the head)",
+              _a0 == 0 and len(_q) >= 1 and _gx is not None and _gx >= lua.eval("_PLAYER:getX()") + 0.65,
+              str((_a0, _q, _gx, lua.eval("_PLAYER:getX()"))))
+lua.execute('ZBB.Ops.GROUND_TACTIC = "far"')   # the default
+lua.execute("ISPathFindAction = _SAVEPF; _MS = _MS_GT")
 lua.execute("""_ZOMBIES[1].getCurrentState = nil; _QUEUE = {}; _QOBJ.current = nil
 _ZOMBIES[1].getX, _ZOMBIES[1].getForwardDirection, _ZOMBIES[1].isFallOnFront, _PRIM, _INV = _SAVEZ[1], _SAVEZ[2], _SAVEZ[3], _SAVEZ[4], _SAVEZ[5]
 _ZOMBIES[1].getY = _SAVEZ[6]""")
@@ -1754,7 +1787,7 @@ def reset_reflex(zombies="{}", inv="{}", health=100, moods="{}", prim="nil"):
 ZBB.Reflex.current = nil; ZBB.Reflex.lastTry = {{}}; ZBB.Reflex.closeSince = nil; ZBB.Reflex.fleeBad = {{}}
 ZBB.Reflex.hpHist = {{}}; ZBB.Reflex.swingFails = 0; ZBB.Reflex.hits = {{}}; ZBB.Reflex.lastHealth = nil
 ZBB.Reflex.futile = {{}}; ZBB.Reflex.fightBan = {{}}; ZBB.Reflex.hitSince = nil; ZBB.Reflex.refusedUntil = {{}}
-ZBB.Reflex.hordeUntil = nil; ZBB.Reflex.lookUntil = nil; ZBB.Reflex.looking = false; ZBB.Reflex.wasHorde = false; ZBB.Reflex.stompAim = {{}}; ZBB.Reflex.shoveNoKd = {{}}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.miss = {{}}
+ZBB.Reflex.hordeUntil = nil; ZBB.Reflex.anchor = nil; ZBB.Reflex.anchorLast = nil; ZBB.Reflex.FLEE_TACTIC = 'orig'; ZBB.Reflex.lookUntil = nil; ZBB.Reflex.looking = false; ZBB.Reflex.wasHorde = false; ZBB.Reflex.stompAim = {{}}; ZBB.Reflex.shoveNoKd = {{}}; ZBB.Reflex.pendingBack = nil; ZBB.Reflex.miss = {{}}
 _PLAYER.getSurroundingAttackingZombies = nil; _PLAYER.hasHitReaction = function() return false end
 _RUN = nil; _SPRINT = nil
 _ZOMBIES = {zombies}; _INV = {inv}; _HEALTH = {health}; _MOODS = {moods}; _PRIM = {prim}; _PARTS = {{}}
@@ -2252,6 +2285,28 @@ reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=60)
 lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.HORDE_TACTIC = 'n5'")
 check("...n5 but health 60 (not fit) -> 4 is a horde again", reval() == "flee")
 lua.execute("ZBB.Reflex.HORDE_TACTIC = 'orig'")
+# #54 FLEE TACTIC tether: horde from the west; anchor 25 north and 25 west -> east leads away from it, he turns north
+_WEST = "{ _z(-6, 0), _z(-7, 1), _z(-7, -1), _z(-8, 0) }"
+_rt = {}
+for _tac in ("orig", "tether"):
+    reset_reflex(zombies=_WEST, inv="{ _thing('Base.BaseballBat') }", health=100)
+    lua.execute("ZBB.Reflex.FLEE_TACTIC = '%s'; ZBB.Reflex.anchor = { x = _PLAYER:getX() - 25, y = _PLAYER:getY() - 25 }" % _tac)
+    _rt[_tac] = tuple(lua.eval("{ ZBB.Reflex.hordeRoute(_PLAYER, { hList = _ZOMBIES }) }").values())
+_py = lua.eval("_PLAYER:getY()")
+check("FLEE TACTIC orig: horde west -> runs east, not toward the anchor (north)",
+      _rt["orig"][0] > X and _rt["orig"][1] >= _py - 1, str(_rt))
+check("...tether, anchor 35 off to the north-west: not east (further away) but north",
+      _rt["tether"][1] < _py - 1, str(_rt))
+reset_reflex(zombies=_WEST, inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("ZBB.Reflex.FLEE_TACTIC = 'tether'; ZBB.Reflex.anchor = { x = _PLAYER:getX(), y = _PLAYER:getY() - 10 }")
+_r3 = tuple(lua.eval("{ ZBB.Reflex.hordeRoute(_PLAYER, { hList = _ZOMBIES }) }").values())
+check("...tether, anchor within TETHER_R: same route as orig", _r3 == _rt["orig"], str((_r3, _rt["orig"])))
+reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=100)
+lua.execute("_INV[1]._class = 'HandWeapon'; _PRIM = _INV[1]; ZBB.Reflex.lastFleeEnd = nil; ZBB.Reflex.FLEE_TACTIC = 'tether'")
+_k = reval()
+check("...horde mode on -> the anchor is where he stood", _k == "flee" and lua.eval("ZBB.Reflex.anchor ~= nil")
+      and abs(lua.eval("ZBB.Reflex.anchor.x") - lua.eval("_PLAYER:getX()")) < 3, str(_k))
+lua.execute("ZBB.Reflex.FLEE_TACTIC = 'orig'")
 # #42 LOOK BACK: horde mode ends (pack 20+ off) -> stand facing it, the agent's commands held
 for _tac in ("look", "orig"):
     reset_reflex(zombies=_FOUR, inv="{ _thing('Base.BaseballBat') }", health=100)
