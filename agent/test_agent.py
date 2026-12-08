@@ -1683,6 +1683,50 @@ R.BODIES = "loot"   # the default
 check("hot(): a container by 6 remembered (out of view) is hot",
       R.hot(ctx, {"x": 131, "y": 200, "z": 0}) and not R.hot(ctx, {"x": 70, "y": 200, "z": 0}))
 
+# #59 WEAPON DROPPED: the world remembers where a fall dropped the bat; fetch/grab go back for it
+w = World()
+st = base_state(); st["events"] = [{"t": "weapon_dropped", "found": True, "x": 104, "y": 200, "z": 0, "item": "Base.BaseballBat", "id": 77}]
+w.observe(st)
+check("DROPPED: a weapon_dropped event (found) -> world.dropped", w.dropped and (w.dropped["x"], w.dropped["id"]) == (104, 77), str(w.dropped))
+w.dropped = None; w.observe(st)
+check("...the same event read again after it was dealt with -> not remembered twice", w.dropped is None)
+for _rg in ("orig", "fetch"):
+    R.REGRAB = _rg
+    w2 = World(); w2.observe(st)
+    ctx = R.Ctx(w2); ctx.state = base_state()
+    try:
+        a = next(R.fetch_dropped(ctx))
+    except StopIteration:
+        a = None
+    check("REGRAB %s: unarmed, calm, the bat 3.5 off -> %s" % (_rg, "nothing" if _rg == "orig" else "take_floor at it"),
+          (a is None) if _rg == "orig" else (a and a[0]["op"] == "take_floor" and (a[0]["x"], a[0]["id"]) == (104, 77)), str(a))
+g = R.fetch_dropped(ctx); next(g)
+try:
+    g.send([{"status": "aborted", "reason": "reflex:flee"}])
+except StopIteration:
+    pass
+check("...cut short by a flee -> still remembered (next calm moment)", ctx.world.dropped is not None)
+g = R.fetch_dropped(ctx); next(g)
+try:
+    g.send([{"status": "failed", "reason": "no_item_there"}])
+except StopIteration:
+    pass
+check("...gone from the floor -> forgotten", ctx.world.dropped is None)
+w2 = World(); w2.observe(st)
+ctx = R.Ctx(w2); ctx.state = base_state(); ctx.state["vision"]["zombies"] = [{"id": 1, "x": 108, "y": 200.5, "dist": 7.5}]
+try:
+    a = next(R.fetch_dropped(ctx))
+except StopIteration:
+    a = None
+check("...one within 12 -> not now", a is None and w2.dropped is not None, str(a))
+ctx.state = base_state(); ctx.state["self"]["equipped"]["primary"] = "Base.Crowbar"
+try:
+    a = next(R.fetch_dropped(ctx))
+except StopIteration:
+    a = None
+check("...armed again with a real weapon -> forgotten", a is None and w2.dropped is None, str(a))
+R.REGRAB = "orig"
+
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
 sys.exit(1 if FAILS else 0)

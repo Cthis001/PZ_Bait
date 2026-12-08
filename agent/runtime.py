@@ -175,7 +175,7 @@ class Agent:
             self.world.observe(st)
             # T0's decisions, so a run can be audited without a probe
             for e in st.get("events", []):
-                if e.get("t") in ("reflex", "reflex_end", "fence_hop", "route"):
+                if e.get("t") in ("reflex", "reflex_end", "fence_hop", "route", "weapon_dropped", "drop_test"):
                     key = json.dumps(e, sort_keys=True)
                     seen = getattr(self, "_seen_ev", None)
                     if seen is None:

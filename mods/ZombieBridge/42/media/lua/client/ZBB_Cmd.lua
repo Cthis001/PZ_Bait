@@ -93,6 +93,8 @@ C.OPS = {
     close_door = with(XY),
     shelter    = with(XY, { leave = f("bool", false) }),   -- leave: out through it (slip out the back)
     climb_fence  = with(XY),
+    -- pick a floor item up (a weapon dropped by a vault fall, #59): item on or next to x,y; id first
+    take_floor   = with(XY, { item = f("str", true, 64, ITEM), id = f("int", false, 0, 2147483647) }),
     climb_window = with(XY),
     smash_window = with(XY),
     clear_glass  = with(XY),

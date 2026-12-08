@@ -477,6 +477,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         "horde_tactic": args.horde,
         "flee_tactic": args.flee,
         "ground_tactic": args.ground,
+        "regrab_tactic": "grab" if args.regrab == "grab" else "orig",
+        "drop_test": "1" if args.drop_test else "0",
         **({"reflex_test_thirst": args.reflex_test_stats, "reflex_test_hunger": args.reflex_test_stats}
            if args.reflex_test_stats is not None else {}),
         "host": args.host, "port": args.port, "user": args.user,
@@ -1001,6 +1003,11 @@ def main(argv=None):
                     help="#51 A/B: search the fresh kills when calm (agent/routines.py LOOT THE KILLS)")
     ap.add_argument("--evade", default="pack", choices=("orig", "pack"),
                     help="#57 A/B: no 40-tile evade after a flee while fit to work the pack (agent/utility.py EVADE TACTIC)")
+    ap.add_argument("--regrab", default="fetch", choices=("orig", "fetch", "grab"),
+                    help="#59 A/B: a dropped weapon -- fetch: the agent goes back for it when calm; "
+                         "grab: T0 picks it up once none is close, else as fetch (ZBB_Reflex WEAPON DROPPED)")
+    ap.add_argument("--drop-test", action="store_true",
+                    help="#59 A/B only: T0 drops the weapon in a flee every 4 min (falls are too rare to measure)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -1014,6 +1021,7 @@ def main(argv=None):
     os.environ["ZB_PREP"] = args.prep
     os.environ["ZB_BODIES"] = args.bodies
     os.environ["ZB_EVADE"] = args.evade
+    os.environ["ZB_REGRAB"] = args.regrab
     if not preflight(args):
         return 2
     if args.dry_run:

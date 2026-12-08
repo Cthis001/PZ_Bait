@@ -84,6 +84,9 @@ class World:
         self._explore_kind, self._known_kind = None, None
         self.zombies: dict[str, dict] = {}       # id -> {x, y, z, h}: see ZMAP_HALF_H
         self.fences: dict[str, dict] = {}        # 'x,y,z' -> low fence seen (routines._vault_fence)
+        # where his weapon fell (a vault fall, #59: routines.fetch_dropped); one drop counted once
+        self.dropped: dict | None = None
+        self._drops_seen: set = set()
         self.game_h = time.time() * GAME_H_PER_S
         if path and os.path.exists(path):
             try:
@@ -114,6 +117,7 @@ class World:
                 self.graves = self.graves[-5:]
             self._alive_at = None
             self.chase = None
+            self.dropped = None
         elif chasers and now - self.last_flee <= EVADE_S:
             # an armed fight is not a chase: only zombies following a FLEE count
             z = min(chasers, key=lambda z: z.get("dist", 99))
@@ -141,6 +145,12 @@ class World:
                 rec["searched"], rec["items"], rec["n"] = True, e.get("items", ""), int(e.get("n", 0))
                 rec["weapons"] = int(e.get("weapons", 0))
                 rec["makeshift"] = int(e.get("makeshift", 0))
+            elif e["t"] == "weapon_dropped" and e.get("found"):
+                k = (e.get("id"), int(e["x"]), int(e["y"]))
+                if k not in self._drops_seen:
+                    self._drops_seen.add(k)
+                    self.dropped = {"x": int(e["x"]), "y": int(e["y"]), "z": int(e.get("z", 0)),
+                                    "item": e.get("item"), "id": e.get("id"), "t": now}
             elif e["t"] in ("took_damage",):
                 key = "%d,%d" % cell_of(me["x"], me["y"])
                 self.danger[key] = self.danger.get(key, 0) + 1

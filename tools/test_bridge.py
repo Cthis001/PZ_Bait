@@ -902,7 +902,7 @@ missing = lua.eval("""function()
     table.sort(out); return table.concat(out, ",") end""")()
 check("every whitelisted op is implemented or listed as pending with a reason", missing == "", missing)
 n_impl = lua.eval("function() local n = 0 for op in pairs(ZBB.Cmd.OPS) do if ZBB.Cmd.IMPL[op] then n = n + 1 end end return n end")()
-check(f"41 of 43 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand, hold; have {n_impl})", n_impl == 41)
+check(f"42 of 44 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand, hold, take_floor; have {n_impl})", n_impl == 42)
 
 # eat: food in a bag -> transfer then eat, completed only after the LAST action
 lua.execute("_INV = { _food('Base.Apple', true) }")
@@ -3111,6 +3111,77 @@ lua.execute("ZBB.Reflex.KILL_FOCUS = false; _PLAYER.getZombieKills = nil; ZBB.Re
 reset_reflex(inv="{ _thing('Base.BaseballBat') }")
 lua.execute("_INV[1]._class = 'HandWeapon'")
 check("unarmed, weapon carried, nothing near -> 'equip'", reval() == "equip")
+
+# #59 WEAPON DROPPED: a vault fall drops the bat -> found on the floor, remembered, regrabbed
+lua.execute("""_FLOOR = {}
+local sqf = _sq
+function _sq(x, y, z)
+    local s = sqf(x, y, z)
+    s.getWorldObjects = function(q) local l = _FLOOR[q._x .. ',' .. q._y] or {}
+        return { size = function() return #l end, get = function(_, i) return l[i + 1] end } end
+    return s
+end
+function _bat() local b = _thing('Base.BaseballBat'); b._class = 'HandWeapon'
+    b.isRanged = function() return false end; b.getMaxDamage = function() return 1.0 end
+    b.getConditionMax = function() return 10 end; b.getContainer = function() return { _floor = true } end; return b end
+function _drop(it, dx, dy) local k = (math.floor(_X) + dx) .. ',' .. (math.floor(_Y) + dy)
+    _FLOOR[k] = _FLOOR[k] or {}; table.insert(_FLOOR[k], { getItem = function() return it end }) end
+_PLAYER.getInventory = function() return { getCapacityWeight = function() return 4.5 end,
+    getItems = function() return _list(_INV) end,
+    containsRecursive = function(_, it) for _, x in ipairs(_INV) do if x == it then return true end end return false end } end""")
+reset_reflex(prim="_bat()")
+lua.execute("ZBB.Reflex.held = nil; ZBB.Reflex.dropped = nil; ZBB.Reflex.dropLook = nil; ZBB.State.events = {}; ZBB.Reflex.watchWeapon(_PLAYER); _B = _PRIM; _PRIM = nil; _drop(_B, 1, 0); ZBB.Reflex.watchWeapon(_PLAYER)")
+_ev = lua.eval("(function() for _, e in ipairs(ZBB.State.events) do if e.t == 'weapon_dropped' then return e.found and e.x .. ',' .. e.item end end end)()")
+check("WEAPON DROPPED (#59): the bat leaves his hands, not in the bag, on the floor a tile off -> weapon_dropped found",
+      _ev == "%d,Base.BaseballBat" % (int(lua.eval("math.floor(_X)")) + 1) and lua.eval("ZBB.Reflex.dropped ~= nil"), str(_ev))
+reset_reflex(prim="_bat()")
+lua.execute("ZBB.Reflex.held = nil; ZBB.Reflex.dropped = nil; ZBB.State.events = {}; ZBB.Reflex.watchWeapon(_PLAYER); _INV = { _PRIM }; _PRIM = nil; ZBB.Reflex.watchWeapon(_PLAYER)")
+check("...unequipped into his inventory -> no drop", lua.eval("ZBB.Reflex.dropLook == nil and ZBB.Reflex.dropped == nil and #ZBB.State.events == 0"))
+reset_reflex(prim="_bat()")
+lua.execute("ZBB.Reflex.held = nil; ZBB.Reflex.dropped = nil; ZBB.State.events = {}; ZBB.Reflex.watchWeapon(_PLAYER); _PRIM = nil; ZBB.Reflex.watchWeapon(_PLAYER)")
+_n0 = lua.eval("#ZBB.State.events")
+lua.execute("_MS = _MS + ZBB.Reflex.DROP_LOOK_MS + 1; ZBB.Reflex.watchWeapon(_PLAYER)")
+check("...nowhere on the floor (broke?) -> looked for DROP_LOOK_MS, then logged found=false, nothing remembered",
+      _n0 == 0 and lua.eval("ZBB.State.events[1].found == false and ZBB.Reflex.dropped == nil"))
+
+# take_floor: the item on (or next to) the square -> walk next to it, transfer into the inventory
+_FLOOR_X = int(lua.eval("math.floor(_X)")) + 3
+lua.execute("_FLOOR = {}; _B2 = _bat(); _drop(_B2, 3, 0)")
+_ack = run_now([{"op": "take_floor", "x": _FLOOR_X, "y": Y, "z": 0, "item": "Base.BaseballBat", "id": lua.eval("_B2.getID()")}])
+check("take_floor: the bat on the floor -> walk next to it + transfer into his inventory",
+      "ISInventoryTransferAction" in queue_types(), str((_ack, queue_types())))
+_ack = run_now([{"op": "take_floor", "x": _FLOOR_X + 5, "y": Y, "z": 0, "item": "Base.BaseballBat"}])
+check("...nothing there -> failed no_item_there", _ack and "no_item_there" in _ack[0], str(_ack))
+
+# REGRAB TACTIC: orig leaves it to the agent; grab takes it once none is within REGRAB_SAFE
+for _tac in ("orig", "grab"):
+    reset_reflex()
+    lua.execute("_FLOOR = {}; _B3 = _bat(); _drop(_B3, 2, 0); ZBB.Reflex.REGRAB_TACTIC = '%s'; ZBB.Reflex.held = nil; ZBB.Reflex.dropLook = nil; "
+                "ZBB.Reflex.dropped = { item = 'Base.BaseballBat', id = _B3.getID(), x = math.floor(_X) + 2, y = math.floor(_Y), z = 0 }" % _tac)
+    _act = reval()
+    check("REGRAB %s: dropped bat 2 tiles off, none near -> %s" % (_tac, "nothing" if _tac == "orig" else "'regrab' (take_floor)"),
+          (_act == "regrab") == (_tac == "grab"), str(_act))
+reset_reflex(zombies="{ _z(3, 0) }")
+lua.execute("ZBB.Reflex.REGRAB_TACTIC = 'grab'; ZBB.Reflex.dropped = { item = 'Base.BaseballBat', id = _B3.getID(), x = math.floor(_X) + 2, y = math.floor(_Y), z = 0 }")
+check("...grab with one 3 tiles off -> not yet", reval() != "regrab")
+reset_reflex()
+lua.execute("_FLOOR = {}; ZBB.Reflex.REGRAB_TACTIC = 'grab'; ZBB.Reflex.dropped = { item = 'Base.BaseballBat', id = _B3.getID(), x = math.floor(_X) + 2, y = math.floor(_Y), z = 0 }")
+_act = reval()
+check("...gone from the floor -> forgotten, no grab", _act != "regrab" and lua.eval("ZBB.Reflex.dropped == nil"), str(_act))
+lua.execute("ZBB.Reflex.REGRAB_TACTIC = 'orig'; _FLOOR = {}")
+
+# DROP TEST: in a flee, armed -> T0 drops it (once each DROP_TEST_MS)
+reset_reflex(prim="_bat()")
+lua.execute("""_DROPS = 0; _PLAYER.dropHandItems = function() _DROPS = _DROPS + 1; _PRIM = nil end
+ZBB.Reflex.DROP_TEST = true; ZBB.Reflex.lastDropTest = nil
+ZBB.Reflex.current = { kind = 'flee', r = { status = 'running' } }""")
+reval()
+_d1 = lua.eval("_DROPS")
+lua.execute("_PRIM = _bat(); ZBB.Reflex.current = { kind = 'flee', r = { status = 'running' } }")
+reval()
+check("DROP TEST: armed in a flee -> dropped once; again within DROP_TEST_MS -> not",
+      _d1 == 1 and lua.eval("_DROPS") == 1, str((_d1, lua.eval("_DROPS"))))
+lua.execute("ZBB.Reflex.DROP_TEST = false; ZBB.Reflex.current = nil")
 
 # the invariant: the reflex path touches no file
 reset_reflex(zombies="{ _z(2, 0) }")

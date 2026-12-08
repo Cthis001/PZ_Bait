@@ -1809,6 +1809,52 @@ IMPL.climb_fence = function(p, a)
     end) , primary = "ISClimbOverFence" }
 end
 
+-- WEAPON DROPPED (#59, 3-hour baseline 20261207_064336_s1): a run or sprint
+-- vault that trips drops what is in his hands. ClimbOverFenceState.enter rolls
+-- shouldFallAfterVaultOver only for VaultOverRun / VaultOverSprint: 10 in 100
+-- a sprint, +10 a level of tiredness, heavy load or pain, less with Fitness
+-- (javap 42.22.2); the landing (OnAnimEvent_VaultSprintFallLanded) calls
+-- dropHandItems. The bat lay by the fence and Tom went 75 min unarmed:
+-- nothing picked a floor item up. The floor item within r tiles of (x, y, z)
+-- that `match` accepts, nearest first: { sq, wo, it }.
+function O.findFloorItem(x, y, z, match, r)
+    local cell = getCell()
+    x, y, z = math.floor(x), math.floor(y), math.floor(z or 0)
+    local best, bd = nil, 1e9
+    for dx = -r, r do
+        for dy = -r, r do
+            local sq = cell:getGridSquare(x + dx, y + dy, z)
+            local wos = sq and sq.getWorldObjects and sq:getWorldObjects()
+            if wos and dx * dx + dy * dy < bd then
+                for i = 0, wos:size() - 1 do
+                    local wo = wos:get(i)
+                    local okI, it = pcall(function() return wo:getItem() end)
+                    if okI and it and match(it) then
+                        best, bd = { sq = sq, wo = wo, it = it }, dx * dx + dy * dy
+                        break
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+--- Pick a floor item up: `item` (full type) on or next to (x, y, z), the one
+-- with `id` first. As the vanilla grab in MP (ISWorldObjectContextMenu.onGrabWItem):
+-- walk next to it, then a transfer from its container into the inventory.
+IMPL.take_floor = function(p, a)
+    if not squareOf(a) then return nil, "failed", "square_not_loaded" end
+    local f = a.id and O.findFloorItem(a.x, a.y, a.z, function(it) return it:getID() == a.id end, 1)
+    f = f or O.findFloorItem(a.x, a.y, a.z, function(it) return it:getFullType() == a.item end, 1)
+    if not f then return nil, "failed", "no_item_there" end
+    local it = f.it
+    return { queued = newActions(p, function()
+        if not luautils.walkAdj(p, f.sq, true) then error("unreachable") end
+        ISTimedActionQueue.add(ISInventoryTransferUtil.newInventoryTransferAction(p, it, it:getContainer(), p:getInventory()))
+    end) }
+end
+
 -- ----------------------------------------------------------------- farming
 local function plantAt(sq)
     return CFarmingSystem and CFarmingSystem.instance and CFarmingSystem.instance:getLuaObjectOnSquare(sq)
