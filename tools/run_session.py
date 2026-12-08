@@ -408,6 +408,31 @@ def fresh_player(server: str, user: str) -> int:
 
 
 # ------------------------------------------------------------------ server
+def sandbox_patch(server_name: str, key: str, value: int):
+    """Set one integer SandboxVars option for this run (the server reads the file
+    at each start). Returns restore(): puts the original bytes back. A copy is
+    kept next to it (.zb_orig) in case the run is killed before restore."""
+    p = os.path.join(ZHOME, "Server", f"{server_name}_SandboxVars.lua")
+    with open(p, "rb") as f:
+        orig = f.read()
+    new, n = re.subn(rb"(\n[ \t]*" + key.encode() + rb" = )\d+,",
+                     lambda m: m.group(1) + str(value).encode() + b",", orig, count=1)
+    if n != 1:
+        raise RuntimeError(f"{key} not found in {p}")
+    with open(p + ".zb_orig", "wb") as f:
+        f.write(orig)
+    with open(p, "wb") as f:
+        f.write(new)
+    log(f"sandbox: {key} = {value} for this run ({p})")
+
+    def restore():
+        with open(p, "wb") as f:
+            f.write(orig)
+        os.remove(p + ".zb_orig")
+        log(f"sandbox: {key} restored")
+    return restore
+
+
 class Server:
     def __init__(self, name: str, logpath: str):
         self.name, self.logpath, self.proc = name, logpath, None
@@ -479,6 +504,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         "ground_tactic": args.ground,
         "regrab_tactic": "grab" if args.regrab == "grab" else "orig",
         "drop_test": "1" if args.drop_test else "0",
+        "drinks": "1" if args.water == "drinks" else "0",
         **({"reflex_test_thirst": args.reflex_test_stats, "reflex_test_hunger": args.reflex_test_stats}
            if args.reflex_test_stats is not None else {}),
         "host": args.host, "port": args.port, "user": args.user,
@@ -1008,6 +1034,15 @@ def main(argv=None):
                          "grab: T0 picks it up once none is close, else as fetch (ZBB_Reflex WEAPON DROPPED)")
     ap.add_argument("--drop-test", action="store_true",
                     help="#59 A/B only: T0 drops the weapon in a flee every 4 min (falls are too rare to measure)")
+    ap.add_argument("--food", default="pantry", choices=("orig", "pantry"),
+                    help="#60 A/B: hungry with no food near -> walk to the best remembered food container (agent/routines.py PANTRY)")
+    ap.add_argument("--water", default="taint", choices=("orig", "sip", "tether", "taint", "drinks"),
+                    help="#60 A/B: sip -- thirsty and a clean source within 20 -> drink now; tether -- sip, and "
+                         "pantry walks only to food near known water; taint -- sip, and drink tainted water when thirsty with no clean "
+                         "source within 40 (agent/utility.py SIP, TAINT); drinks -- taint, and soda and juice count as water "
+                         "(ZBB_Ops waterIn DRINKS)")
+    ap.add_argument("--fast-needs", action="store_true",
+                    help="#60 A/B only: hunger, thirst and fatigue at the server's Very Fast (x2) for this run")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -1022,6 +1057,8 @@ def main(argv=None):
     os.environ["ZB_BODIES"] = args.bodies
     os.environ["ZB_EVADE"] = args.evade
     os.environ["ZB_REGRAB"] = args.regrab
+    os.environ["ZB_FOOD"] = args.food
+    os.environ["ZB_WATER"] = args.water
     if not preflight(args):
         return 2
     if args.dry_run:
@@ -1033,6 +1070,10 @@ def main(argv=None):
     backup(args.server, stamp)
     server = Server(args.server, os.path.join(RUNS, f"server_{stamp}.log"))
     results = []
+    # #60 needs study: hunger and thirst at the server's "Very Fast" (x2.0,
+    # SandboxOptions.getStatsDecreaseMultiplier, javap 42.22.2); a client-side
+    # set is undone by the server within 2 s (3 probes, 2026-12-08)
+    restore_sandbox = sandbox_patch(args.server, "StatsDecrease", 1) if args.fast_needs else None
     try:
         if args.fresh:
             fresh_player(args.server, args.user)
@@ -1077,6 +1118,8 @@ def main(argv=None):
     finally:
         remove_autorun()
         server.stop()
+        if restore_sandbox:
+            restore_sandbox()
     return 0 if results and all(r["outcome"] == "time_up" for r in results) else 1
 
 

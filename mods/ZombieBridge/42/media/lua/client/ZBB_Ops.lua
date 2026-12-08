@@ -190,9 +190,25 @@ local function waterIn(it)
     -- (items/normal.txt WaterBottle: PickRandomFluid); both quench thirst
     local c = 0
     pcall(function() if Fluid.CarbonatedWater then c = fc:getSpecificFluidAmount(Fluid.CarbonatedWater) end end)
-    return (w or 0) + (t or 0) + (c or 0)
+    local sum = (w or 0) + (t or 0) + (c or 0)
+    -- DRINKS (#60, Clay: "What about soda and juice?"): cola, pop and juice are
+    -- Beverage fluids (scripts/generated/fluids_Beverages.txt, 42.22.2: Cola
+    -- thirst -30, hunger -12) that this never counted, so loot left them and
+    -- drink never used them. O.DRINKS (run_session --water drinks): a container
+    -- of nothing but Beverage that quenches, not poisonous, no alcohol, counts.
+    if O.DRINKS and sum == 0 then
+        pcall(function()
+            local pr = fc:getProperties()
+            if fc:isAllCategory(FluidCategory.Beverage) and not fc:isPoisonous()
+                and pr:getAlcohol() <= 0 and pr:getThirstChange() < 0 then
+                sum = fc:getAmount()
+            end
+        end)
+    end
+    return sum
 end
 O.waterIn = waterIn
+O.DRINKS = false
 
 --- Filter tags for take/drop. Anything not listed matches DisplayCategory.
 O.TAGS = {

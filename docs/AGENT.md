@@ -2375,6 +2375,42 @@ Real falls are too rare to measure in 9 minutes, so the arms used `--drop-test`,
 
 `fetch` is the default. The anti-cheat kick came from unarmed Tom punching too fast (`AntiCheatHit`, "attack rate is too high").
 
+## Food and water in long runs (#60, 2026-12-08)
+
+**Problem.** In the 3-hour baseline (`20261207_064336_s1`) Tom ate once and drank five times.
+He saw 39 grocer stands, 23 metal shelves and 7 fridges holding items but never searched them,
+because `loot()` only looks within 25 tiles and he passed the store while fleeing. Around
+Rosewood nearly every water source he sees is tainted (3,689 of 3,699 in one life), because the
+mains are off. Clean taps were 40 to 700 tiles away.
+
+**Arms.** Each arm ran 4 or 5 lives of 20 minutes with `--fast-needs` (StatsDecrease 1: hunger
+and thirst at x2, restored after the run), a bat and a pack of 5 to 9:
+
+| Arm | Kills/life | Deaths | HP lost/life | Mean hunger / thirst | Peak hunger / thirst | Eats | Drinks |
+|---|---|---|---|---|---|---|---|
+| baseline (5 lives) | 5.5 | 4 | 57 | 0.23 / 0.14 | 0.44 / 0.34 | 2 | 0 |
+| pantry | 6.0 | 0 | 0 | 0.31 / 0.23 | 0.53 / 0.44 | 3 | 0 |
+| pantry + sip | 8.2 | 0 | 14 | 0.32 / 0.28 | 0.56 / 0.54 | 0 | 0 |
+| pantry + tether | 1.8 | 1 | 42 | 0.29 / 0.23 | 0.54 / 0.47 | 0 | 0 |
+| **pantry + taint** | 7.2 | 0 | 0 | 0.32 / 0.19 | 0.56 / 0.41 | 0 | 1 |
+| pantry + drinks | 6.2 | 2 | 42 | 0.23 / 0.17 | 0.45 / 0.36 | 2 | 0 |
+
+- **pantry** (`--food`, now the default): hungry, carrying no food and no food-type container
+  within 25 tiles: walk to the remembered unsearched one most likely to hold food (grocer stand,
+  fridge, shelves; weight over distance) within 300 tiles, then loot there.
+- **sip**: thirst 0.1 or more, nothing carried, a clean source within 20 tiles and calm: drink now.
+- **tether**: sip, and pantry walks only to food within 60 tiles of known clean water. Dropped.
+- **taint** (`--water`, now the default): sip, and with thirst 0.25 or more and no clean source
+  within 40, drink from a tainted one within 40. TaintedWater (`fluids.txt`, 42.22.2) has
+  Poison maxEffect Medium: sickness, not death, unless repeated.
+- **drinks**: taint, and soda and juice count as water (`ZBB_Ops` waterIn: all-Beverage,
+  not poisonous, no alcohol). No can was found in its 4 lives, so it stays an option.
+
+**Reading.** Pantry was the clear food win. The water arms barely drank at all: under the test
+pack, almost every water walk was cut short by a flee (in one life, 8 of 8). The one taint-arm
+drink was at a clean tap; no tainted source was near enough to use. Taint scored best of the water arms and costs nothing when
+clean water is near. Boiling tainted water is tabled as #62.
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

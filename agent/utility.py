@@ -172,6 +172,11 @@ def features(st: dict, world=None) -> dict:
         "overloaded": me.get("carry", 0) > 0.85 * max(1.0, me.get("carry_max", 8)),
         "unsearched": len(world.unsearched(st)) if world else
                       sum(1 for c in vis.get("containers", []) if not c.get("searched") and c.get("n", 0) > 0),
+        # SIP (#60): a clean source this close
+        "water_near": bool(world and hasattr(world, "water_dist") and (
+            world.water_dist(st, SIP_R) is not None
+            or (WATER_TACTIC in ("taint", "drinks") and stats.get("thirst", 0.0) >= TAINT_T
+                and world.water_dist(st, SIP_R, tainted=True) is not None))),
     }
     return f
 
@@ -184,6 +189,8 @@ def urgencies(f: dict) -> dict:
     calm = clamp(1.0 - max(0.0, P - 0.2) / 1.0)
     hurt = clamp((50.0 - f["health"]) / 25.0)         # 0 at 50 health, 1 at 25
     water_u = clamp(f["thirst"] * 3) * (0.6 if f["water_l"] >= 0.3 else 1.0)
+    if WATER_TACTIC != "orig" and f.get("water_near") and f["thirst"] >= SIP_T and f["water_l"] < 0.3:
+        water_u = max(water_u, SIP_U * calm)
     food_u = clamp(f["hunger"] * 3) * (0.6 if f["food_n"] > 0 else 1.0)
     # weapon first (see loot_building): only when calm, not evading a chase, and
     # no thirst or hunger of note -- drinking or eating what he carries takes 2 s
@@ -266,6 +273,24 @@ def urgencies(f: dict) -> dict:
 # at most FOCUS_FLEE_N - 1 within 10 -> hunt it, armed or not; flee_area only
 # for FOCUS_FLEE_N or more within 10; needs damped to FOCUS_NEED unless dire.
 KILL_FOCUS = os.environ.get("ZB_KILL_FOCUS") == "1"
+
+# SIP (#60, fast-needs arms 20261208_*): 9 lives of 20 min, no drink at all.
+# Thirst at 0.2-0.4 scores 0.6-1.0 against fights and loot, so Tom only went for
+# water once it was far (far_water 160-700 tiles: the pantry walks had taken him
+# away) and the walk was cut short. WATER_TACTIC (run_session --water): "sip" --
+# thirst >= SIP_T, nothing carried, a clean source within SIP_R and calm -> drink
+# now, at SIP_U * calm; "tether" -- sip, and a pantry walk only to a container
+# within TETHER_R of a known clean source (routines.pantry_target).
+WATER_TACTIC = os.environ.get("ZB_WATER", "taint")
+SIP_T, SIP_R, SIP_U = 0.1, 20.0, 0.75
+TETHER_R = 60.0
+# TAINT (#60, sip arm 20261208_045714): of 3699 sources Tom saw round Rosewood
+# 3689 were tainted (river, barrels, toilets -- the mains are off); the 10 clean
+# ones were 600+ tiles north. Sip never drank. "taint" -- sip, and with no clean
+# source within 40 and thirst >= TAINT_T, drink from a tainted one. TaintedWater
+# (media/scripts/generated/fluids.txt, 42.22.2): ThirstChange -50, Poison
+# maxEffect Medium, diluteRatio 0.2 -- sickness, not death, if not repeated.
+TAINT_T = 0.25
 FOCUS_FLEE_N = 4
 FOCUS_FIGHT = 1.2
 FOCUS_NEED, FOCUS_NEED_DIRE = 0.3, 0.85
