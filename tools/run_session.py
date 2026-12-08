@@ -1003,7 +1003,7 @@ def main(argv=None):
                     help="#51 A/B: search the fresh kills when calm (agent/routines.py LOOT THE KILLS)")
     ap.add_argument("--evade", default="pack", choices=("orig", "pack"),
                     help="#57 A/B: no 40-tile evade after a flee while fit to work the pack (agent/utility.py EVADE TACTIC)")
-    ap.add_argument("--regrab", default="orig", choices=("orig", "fetch", "grab"),
+    ap.add_argument("--regrab", default="fetch", choices=("orig", "fetch", "grab"),
                     help="#59 A/B: a dropped weapon -- fetch: the agent goes back for it when calm; "
                          "grab: T0 picks it up once none is close, else as fetch (ZBB_Reflex WEAPON DROPPED)")
     ap.add_argument("--drop-test", action="store_true",

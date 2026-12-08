@@ -2356,6 +2356,25 @@ The cause was the evading bonus (scenario #12, "keep going 40 tiles past it"): 1
 
 `pack` is the default.
 
+## Picking the weapon back up (#59, 2026-12-07)
+
+In the 3-hour baseline 20261207_064336_s1, Tom lost his bat at 08:29 during a flee across a fence and stayed unarmed for 75 minutes. A run or sprint vault can trip: `ClimbOverFenceState.shouldFallAfterVaultOver` rolls 10 in 100 for a sprint, plus 10 for each level of tiredness, heavy load or pain (javap 42.22.2). The fall calls `dropHandItems`, and nothing picked a floor item up again.
+
+T0 now notices when a real weapon leaves his hands and is not in his inventory. It finds the weapon on the floor (`ZBB_Ops.findFloorItem`) and logs `weapon_dropped`. The new op `take_floor` picks a floor item up. `run_session --regrab` chooses who goes back for it:
+
+- `fetch`: the agent goes back when no zombie is within 12 tiles (`routines.fetch_dropped`).
+- `grab`: T0 also picks it up at once when no zombie is within 4 tiles.
+
+Real falls are too rare to measure in 9 minutes, so the arms used `--drop-test`, which drops the weapon during a flee every 4 minutes.
+
+| Arm (6 lives, same day) | Drops | Re-armed | Kills per life | Deaths | Health lost per life |
+|---|---|---|---|---|---|
+| orig 20261207_214552 + 220215 | 8 | 1 (a looted weapon) | 1.8 | 1 (+1 anti-cheat kick) | 14.3 |
+| fetch 20261207_150502 | 10 | 5 | 2.7 | 0 | 0.2 |
+| grab 20261207_162412 | 10 | 5 | 2.3 | 0 | 0.8 |
+
+`fetch` is the default. The anti-cheat kick came from unarmed Tom punching too fast (`AntiCheatHit`, "attack rate is too high").
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

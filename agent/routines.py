@@ -722,7 +722,11 @@ def flee_area(ctx):
 # real weapon held or carried, the drop (world.dropped) on his floor within
 # DROP_FETCH_R and under DROP_TTL_S old, none within BODY_CALM -> walk back
 # and pick it up (op take_floor). grab also has T0 take it at once when clear.
-REGRAB = os.environ.get("ZB_REGRAB", "orig")
+# A/B 2026-12-07, a forced drop in a flee every 4 min (--drop-test), 6 lives each:
+# re-armed after 0 of 8 drops orig, 5 of 10 fetch, 5 of 10 grab; kills per life
+# 1.8 / 2.7 / 2.3; deaths 1 / 0 / 0 (orig also lost a life to an anti-cheat kick:
+# unarmed, he punched too fast). fetch is the default.
+REGRAB = os.environ.get("ZB_REGRAB", "fetch")
 DROP_FETCH_R, DROP_TTL_S = 60, 1800
 
 
