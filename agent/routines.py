@@ -233,12 +233,19 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
             # user (live): a LOCKED door and Tom never tried the windows. Use
             # an open one, else open it, else smash it and clear the glass.
             if not ok(res) and reason(res).startswith("unreachable"):
-                win = nearest_window(ctx, c)
-                if win:
+                # WINDOW TACTIC retry (#22): a window he can't reach -> the next one
+                for _ in range(WINDOW_TRIES if WINDOW_TACTIC == "retry" else 1):
+                    win = nearest_window(ctx, c)
+                    if not win:
+                        break
                     inside = yield from enter_window(ctx, win)
                     ctx.log("window_for_container", window=win, entered=inside)
                     if inside:
                         res = yield [{"op": "search_container", "x": c["x"], "y": c["y"], "z": c["z"]}]
+                        break
+                    if ctx.state["vision"].get("zombies") and any(
+                            z["dist"] <= 10 for z in ctx.state["vision"]["zombies"]):
+                        break             # cut short by one about: not the window's fault
         ctx.world.mark_searched(c)
         ctx.world.clear_intent("container")
         if not ok(res):
@@ -325,6 +332,19 @@ def window_now(ctx, w):
     return w
 
 
+# WINDOW TACTIC (#22, A/B behind run_session --window). Dec 3-8: 49 of 93
+# window entries for a container got in. 13 failed as climb_window
+# "window_closed" right after open_door completed on it (11 of them with no
+# other step between): the client saw it open, then it was shut (likely the
+# server holding a lock the client did not see; not confirmed). 17 failed
+# "unreachable" on the walk to the window, after which loot gave up on the
+# container. "retry": a window still shut after opening it is smashed and
+# cleared; one he can't reach is blocked and the next nearest is tried, up
+# to WINDOW_TRIES.
+WINDOW_TACTIC = os.environ.get("ZB_WINDOW", "retry")
+WINDOW_TRIES = 3
+
+
 def enter_window(ctx, w):
     """Get through window `w`: open it, or smash it; clear the glass from a
     smashed frame (climbing over shards cuts); climb through."""
@@ -346,6 +366,12 @@ def enter_window(ctx, w):
             ctx.world.block(w["x"], w["y"])
             return False
     res = yield [dict(at, op="climb_window")]
+    if WINDOW_TACTIC == "retry" and not ok(res) and reason(res).startswith("window_closed"):
+        ctx.log("window_reshut", x=w["x"], y=w["y"])
+        res = yield [dict(at, op="smash_window")]
+        if ok(res):
+            yield [dict(at, op="clear_glass")]
+            res = yield [dict(at, op="climb_window")]
     if not ok(res):
         ctx.world.block(w["x"], w["y"])
     return ok(res)
@@ -455,7 +481,57 @@ def wash(ctx):
     return False
 
 
+# A/B FORCING (#5, #22): rest arm 20261208_193228 (6 lives x 9 min) was never
+# tired (endurance moodle >= 2 in 0 % of samples) and met no window, so the
+# arms measured nothing. TIRE TEST (run_session --tire-test): calm, at most
+# once each TEST_EVERY_S, Tom sprints back and forth (real exertion; the server
+# resets a client Stats:set) until the moodle reaches 2 or TIRE_MAX_S, then
+# the agent carries on and rest should follow. WINDOW TEST (--window-test):
+# calm, at most once each TEST_EVERY_S, get in through the nearest window
+# within WINDOW_TEST_R (enter_window, as loot does) and log the outcome.
+TIRE_TEST = os.environ.get("ZB_TIRE_TEST") == "1"
+WINDOW_TEST = os.environ.get("ZB_WINDOW_TEST") == "1"
+TEST_EVERY_S, TIRE_MAX_S, TIRE_LEG, WINDOW_TEST_R = 150, 120, 20, 25
+
+
+def _test_calm(ctx):
+    return not any(z["dist"] <= 20 for z in ctx.state["vision"].get("zombies", []))
+
+
+def tire_test(ctx):
+    if not TIRE_TEST or time.time() - getattr(ctx.world, "tire_test_at", 0) < TEST_EVERY_S:
+        return
+    if not _test_calm(ctx) or me(ctx).get("moodles", {}).get("ENDURANCE", 0) >= 2:
+        return
+    ctx.world.tire_test_at = time.time()
+    t0, leg = time.time(), 0
+    ctx.log("tire_test")
+    while time.time() - t0 < TIRE_MAX_S and me(ctx).get("moodles", {}).get("ENDURANCE", 0) < 2:
+        leg += 1
+        m = me(ctx)                       # from where he is now (smoke 20261208_210109: a stale
+        res = yield [{"op": "sprint_to", "x": int(m["x"]) + (TIRE_LEG if leg % 2 else -TIRE_LEG),   # start point
+                      "y": int(m["y"]), "z": int(m["z"])}]                                          # was 300+ off)
+        if not ok(res) and ("reflex" in reason(res) or "out_of_range" in reason(res)):
+            break
+    ctx.log("tire_test_end", endur=me(ctx).get("moodles", {}).get("ENDURANCE", 0), s=round(time.time() - t0), legs=leg)
+
+
+def window_test(ctx):
+    if not WINDOW_TEST or time.time() - getattr(ctx.world, "window_test_at", 0) < TEST_EVERY_S:
+        return
+    if not _test_calm(ctx):
+        return
+    win = nearest_window(ctx, me(ctx), within=WINDOW_TEST_R)
+    if not win:
+        return
+    ctx.world.window_test_at = time.time()
+    inside = yield from enter_window(ctx, win)
+    ctx.log("window_for_container", window=win, entered=inside, test=True)
+
+
 def loot_building(ctx):
+    yield from tire_test(ctx)           # A/B forcing only (#5)
+    yield from window_test(ctx)         # A/B forcing only (#22)
     yield from fetch_dropped(ctx)       # a weapon a fall dropped first (#59)
     got = yield from loot_bodies(ctx)      # the fresh kills first (#51)
     got = (yield from fetch_weapon(ctx)) or got
@@ -661,8 +737,15 @@ REST_MOVE, REST_MOVES = 12, 3
 REST_HP_DONE = 60            # hurt: sit until this health (bandaged wounds heal while sitting)  # not clear: walk this far away from them, up to this many legs
 
 
+REST_NEAR = 8                 # REST TACTIC aware: unaware ones beyond this don't stop a rest
+
+
 def _rest_clear(ctx):
     v = ctx.state["vision"]
+    if U.REST_TACTIC == "aware":
+        return not any(z["dist"] <= REST_CLEAR and z.get("reach", True)
+                       and (z.get("aware") or z["dist"] <= REST_NEAR)
+                       for z in v.get("zombies", []) + v.get("far", []))
     return (not any(z["dist"] <= REST_CLEAR for z in v.get("zombies", []))
             and not any(z["dist"] <= REST_CLEAR for z in v.get("far", [])))
 
@@ -694,6 +777,7 @@ def rest(ctx):
     en0 = me(ctx).get("moodles", {}).get("ENDURANCE", 0)
     yield [{"op": "sit"}]
     t0, out = time.time(), "timeout"
+    ctx.world.resting = True              # REST TACTIC (#5): utility holds rest while sitting
     try:
         for _ in range(REST_POLLS):
             yield [{"op": "idle", "seconds": 1}]
@@ -708,6 +792,7 @@ def rest(ctx):
         out = "aborted"
         raise
     finally:
+        ctx.world.resting = False
         ctx.log("rest_end", outcome=out, endur0=en0, endur=me(ctx).get("moodles", {}).get("ENDURANCE", 0),
                 s=round(time.time() - t0), hp=round(me(ctx).get("health", 0)))
     yield [{"op": "stand"}]

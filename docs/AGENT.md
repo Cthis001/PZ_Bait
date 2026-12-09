@@ -2411,6 +2411,43 @@ pack, almost every water walk was cut short by a flee (in one life, 8 of 8). The
 drink was at a clean tap; no tainted source was near enough to use. Taint scored best of the water arms and costs nothing when
 clean water is near. Boiling tainted water is tabled as #62.
 
+## Resting and getting in through windows (#5, #22, 2026-12-09)
+
+**Rest.** In the #59 and #60 runs rest was picked 9 times and never ended "rested": 4 interrupted,
+4 not clear, 3 aborted. The aborts were rest working. Sitting took endurance from moodle 2 to 1
+in 7 to 14 s, then the pick lapsed (it needs moodle 2 or more) and the selector moved on.
+
+**Windows.** The climb, smash and clear-glass ops already work live: each verifies the world
+change, and hundreds completed between Nov 28 and Dec 8. But from Dec 3 to 8 only 49 of 93
+window entries for a container got Tom inside. 13 failed as climb_window "window_closed" right
+after open_door completed on the same window. 17 failed "unreachable" on the walk.
+
+**Forcing.** A first arm of 6 lives × 9 min with the test pack was never tired and met no window,
+so it measured nothing. These arms use `--tire-test` (calm, every 2.5 min: sprint until moodle 2)
+and `--window-test` (calm, every 2.5 min: enter the nearest window within 25). They run without
+`--pack`, which kept Tom too busy for either test.
+
+| Arm (6 lives × 9 min) | Time tired (moodle ≥ 2) | Rest outcomes | Sat |
+|---|---|---|---|
+| rest orig `20261208_213130` | 9 % | 16 aborted | 153 s |
+| rest finish `20261208_225411` | 5 % | 1 rested, 9 timeout, 2 aborted | 1229 s |
+| **rest aware** `20261209_001648` | 5 % | 6 rested, 6 timeout, 1 aborted | 978 s |
+
+| Arm (6 lives × 9 min) | Window entries | Windows met |
+|---|---|---|
+| window orig `20261209_013931` | 15 of 19 | 15 smashed, 4 locked (3 failed) |
+| **window retry** `20261209_030154` | 18 of 18 | 18 smashed |
+
+- **rest aware** (`--rest`, now the default): once sitting, rest holds while the moodle is 1 or
+  more. Only a zombie that can reach him and either sees him or is within 8 tiles stops the rest.
+  `finish` is the same without the second part.
+- **window retry** (`--window`, now the default): a window still shut after opening it is smashed,
+  cleared and climbed; when one can't be reached, the next nearest is tried, up to 3.
+
+**Reading.** Aware halved the time tired and finished 6 rests against 0. The window arms are
+weak evidence: the retry arm only met already-smashed windows, so its new paths never ran live.
+It is the default because it only acts on the failures seen in Dec 3 to 8 and is unit-tested.
+
 ## Walking round furniture (user, 2026-12-05: zombie behind a couch, Tom stalls)
 
 Live `20261205_122849_s2`, from ~330 s: the bait is in "go" mode (`BAIT_GO_AFTER`) for zombie

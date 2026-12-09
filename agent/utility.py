@@ -81,6 +81,14 @@ REST_EN, REST_U, REST_FIGHT_DAMP = 2, 0.95, 0.2
 # about; rest won 3 times and ended 'not_clear' each time). Below REST_HP rest
 # counts too, and calm only down to REST_CALM_FLOOR: the routine walks clear first.
 REST_HP, REST_CALM_FLOOR = 50.0, 0.6
+# REST TACTIC (#5, A/B behind run_session --rest). Rest never ended "rested" in
+# the #59/#60 runs (9 picks: 4 interrupted, 4 not_clear, 3 aborted). The
+# aborts were rest working -- endurance 2 -> 1 in 7-14 s sitting -- then the
+# pick lapsed (moodle < REST_EN) and the selector switched before 0.
+# "finish": once sitting (world.resting), rest holds while the moodle is >= 1.
+# "aware": finish, and the routine counts only zombies that can reach him and
+# are aware of him or within REST_NEAR (routines._rest_clear) as not clear.
+REST_TACTIC = os.environ.get("ZB_REST", "aware")
 # WORK THE PACK (crowd loop c3, 20261204_111959_s1: a pack of 5-7 within 30 put
 # pressure at ~2, flee_area outscored the fight, 4 of 5 baits were aborted and he
 # walked off and lost the pack). Armed, health >= PACK_HP and rested: the fight
@@ -161,6 +169,7 @@ def features(st: dict, world=None) -> dict:
         "bleeding": any((b.get("bleeding") or b.get("open")) and not b.get("bandaged") for b in me.get("body", [])),
         "rags": sum(i["n"] for i in inv if i.get("rag") and i.get("in") != "worn"),
         "endur": (me.get("moodles") or {}).get("ENDURANCE", 0),
+        "resting": bool(world and getattr(world, "resting", False)),     # REST TACTIC (#5)
         "seeds": sum(i["n"] for i in inv if i["id"].endswith("Seed")),
         "wounded": wounded,
         "near6": near(6), "near10": near(10),
@@ -255,7 +264,8 @@ def urgencies(f: dict) -> dict:
                          + unarmed_boost,
         "farm": 0.25 if f["seeds"] > 0 else 0.0,
         "rest": (REST_U * max(calm, REST_CALM_FLOOR)
-                 if (f.get("endur", 0) >= REST_EN or f["health"] < REST_HP) else 0.0),
+                 if (f.get("endur", 0) >= REST_EN or f["health"] < REST_HP
+                     or (REST_TACTIC != "orig" and f.get("resting") and f.get("endur", 0) >= 1)) else 0.0),
         "craft_item": 0.0,
         "forage": 0.0,
     }
