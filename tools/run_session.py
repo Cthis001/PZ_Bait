@@ -1044,6 +1044,16 @@ def main(argv=None):
     ap.add_argument("--skills", default="",
                     help="skill routines to switch on (agent/skills.py; all off by default until a sprint A/B): "
                          "comma list of forage, boil_water, salvage, mechanic, farm")
+    ap.add_argument("--rest", default="aware", choices=("orig", "finish", "aware"),
+                    help="#5 A/B: finish -- once sitting, rest holds until endurance is fully back; aware -- finish, "
+                         "and only aware or near zombies stop a rest (agent/utility.py REST TACTIC)")
+    ap.add_argument("--window", default="retry", choices=("orig", "retry"),
+                    help="#22 A/B: retry -- smash a window that shut again after opening; try the next window "
+                         "when one can't be reached (agent/routines.py WINDOW TACTIC)")
+    ap.add_argument("--tire-test", action="store_true",
+                    help="#5 A/B only: calm, every 2.5 min Tom sprints until tired, so rest gets exercised")
+    ap.add_argument("--window-test", action="store_true",
+                    help="#22 A/B only: calm, every 2.5 min Tom gets in through the nearest window within 25")
     ap.add_argument("--fast-needs", action="store_true",
                     help="#60 A/B only: hunger, thirst and fatigue at the server's Very Fast (x2) for this run")
     ap.add_argument("--dry-run", action="store_true")
@@ -1068,6 +1078,10 @@ def main(argv=None):
         ap.error("--skills: unknown " + ",".join(_bad))
     os.environ["ZB_SKILLS"] = ",".join(_skills)
     os.environ["ZB_USER"] = args.user              # probes give test items to this account
+    os.environ["ZB_REST"] = args.rest
+    os.environ["ZB_WINDOW"] = args.window
+    os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"
+    os.environ["ZB_WINDOW_TEST"] = "1" if args.window_test else "0"
     if not preflight(args):
         return 2
     if args.dry_run:
