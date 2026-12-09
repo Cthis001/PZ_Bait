@@ -379,6 +379,40 @@ class World:
             self.set_intent("water", best["x"], best["y"], best.get("z", 0))
         return best
 
+    def water_dist(self, st: dict, radius: float, tainted: bool = False):
+        """Tiles to the nearest remembered clean (tainted=True: tainted only),
+        non-empty, unblocked source on Tom's floor with no crowd at it, within
+        `radius`; None if none. Pure: unlike nearest_water it sets no intent
+        (utility SIP asks every tick)."""
+        w = self.nearest_tainted(st, radius) if tainted else None
+        if tainted:
+            return math.hypot(w["x"] - st["self"]["x"], w["y"] - st["self"]["y"]) if w else None
+        me, best = st["self"], None
+        for w in self.water.values():
+            if w.get("tainted") or (w.get("litres") or 0) <= 0 or w.get("z", 0) != int(me["z"]):
+                continue
+            d = math.hypot(w["x"] - me["x"], w["y"] - me["y"])
+            if d > radius or (best is not None and d >= best) or self.is_blocked(w["x"], w["y"], within=1):
+                continue
+            if self.zmap_near(w["x"], w["y"], w.get("z", 0)) >= ZMAP_HOT:
+                continue
+            best = d
+        return best
+
+    def nearest_tainted(self, st: dict, radius: float):
+        """The nearest remembered TAINTED source as water_dist picks (#60 TAINT), or None."""
+        me, best, bd = st["self"], None, None
+        for w in self.water.values():
+            if not w.get("tainted") or (w.get("litres") or 0) <= 0 or w.get("z", 0) != int(me["z"]):
+                continue
+            d = math.hypot(w["x"] - me["x"], w["y"] - me["y"])
+            if d > radius or (bd is not None and d >= bd) or self.is_blocked(w["x"], w["y"], within=1):
+                continue
+            if self.zmap_near(w["x"], w["y"], w.get("z", 0)) >= ZMAP_HOT:
+                continue
+            best, bd = w, d
+        return best
+
     def block(self, x, y):
         self.blocked["%d,%d" % (int(x), int(y))] = time.time()
 

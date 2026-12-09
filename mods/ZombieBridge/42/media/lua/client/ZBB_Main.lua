@@ -57,6 +57,7 @@ function ZBB.checkGate()
         ZBB.Ops.GROUND_TACTIC = cfg.ground_tactic or "far"   -- see ZBB_Ops GROUND TACTIC (#4)
         ZBB.Reflex.REGRAB_TACTIC = cfg.regrab_tactic or "orig"   -- see ZBB_Reflex WEAPON DROPPED (#59)
         ZBB.Reflex.DROP_TEST = cfg.drop_test == "1"
+        ZBB.Ops.DRINKS = cfg.drinks == "1"   -- see ZBB_Ops waterIn DRINKS (#60)
     end
 end
 

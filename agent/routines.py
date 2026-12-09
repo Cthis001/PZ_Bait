@@ -19,6 +19,7 @@ import time
 
 from world import INTENT_LEG, ZMAP_HOT, ZMAP_PASS, ZMAP_GROUP
 from utility import KILL_FOCUS
+import utility as U
 
 
 def _seg_dist(o, x0, y0, x1, y1):
@@ -486,6 +487,20 @@ def find_water(ctx):
         if src:
             ctx.log("far_water", x=src["x"], y=src["y"],
                     dist=round(math.hypot(src["x"] - me(ctx)["x"], src["y"] - me(ctx)["y"]), 1))
+    if (U.WATER_TACTIC in ("taint", "drinks") and ctx.state["self"].get("stats", {}).get("thirst", 0) >= U.TAINT_T
+            and (not src or math.hypot(src["x"] - me(ctx)["x"], src["y"] - me(ctx)["y"]) > 40)):
+        t = ctx.world.nearest_tainted(ctx.state, 40)      # #60 TAINT: a near tainted one over a far clean one
+        if t:
+            ctx.log("taint_water", x=t["x"], y=t["y"])
+            cleared = yield from clear_single(ctx)
+            if cleared in ("joined", "hurt"):
+                return False
+            there = yield from approach(ctx, t["x"], t["y"], t["z"])
+            res = (yield [{"op": "drink", "x": t["x"], "y": t["y"], "z": t["z"], "allow_tainted": True}]) if there else None
+            if ok(res):
+                return True
+            ctx.world.block(t["x"], t["y"])
+            return False
     if src:
         cleared = yield from clear_single(ctx)          # Issue 5: one about -> deal with it first
         if cleared in ("joined", "hurt"):
@@ -509,12 +524,55 @@ def find_water(ctx):
     return (yield from loot(ctx, ["Water", "Food", "Weapon", "Makeshift"]))
 
 
+# PANTRY (#60, 3-hour baseline 20261207_064336_s1): Tom ate once in 3 hours.
+# 147 searches found no food: they were corpses and houses near the start,
+# while 39 grocer stands, 23 metal shelves and 7 fridges he had SEEN (holding
+# items) were never searched -- loot() only looks within 25 tiles, and he
+# passed the store mid-flee. FOOD_TACTIC pantry (run_session --food): hungry,
+# no food carried and no food-type container within 25 -> walk to the
+# remembered unsearched one most likely to hold food (PANTRY_TYPES weight
+# over distance) within FAR_FOOD, not hot, then loot there.
+FOOD_TACTIC = os.environ.get("ZB_FOOD", "pantry")
+FAR_FOOD = 300.0
+PANTRY_TYPES = {"grocerstand": 3.0, "fridge": 3.0, "freezer": 3.0, "displaycasebakery": 3.0,
+                "displaycasebutcher": 2.0, "counter": 2.0, "metal_shelves": 2.0, "shelves": 2.0,
+                "overhead": 1.5, "crate": 1.0, "cardboardbox": 1.0, "smallbox": 1.0, "stove": 1.0}
+
+
+def pantry_target(ctx):
+    """The remembered unsearched food-type container to walk to, or None (one is near already)."""
+    if any(c.get("type") in PANTRY_TYPES for c in ctx.world.unsearched(ctx.state)):
+        return None                       # loot() takes it from here
+    m = me(ctx)
+    best, bs = None, 0.0
+    for c in ctx.world.unsearched(ctx.state, radius=FAR_FOOD):
+        w = PANTRY_TYPES.get(c.get("type"))
+        if not w or hot(ctx, c) or ctx.world.is_blocked(c["x"], c["y"], within=0):
+            continue
+        if U.WATER_TACTIC == "tether" and ctx.world.water_dist(
+                {"self": {"x": c["x"], "y": c["y"], "z": c.get("z", 0)}}, U.TETHER_R) is None:
+            continue                      # #60 TETHER: no known water near it
+        s = w / (10.0 + math.hypot(c["x"] - m["x"], c["y"] - m["y"]))
+        if s > bs:
+            best, bs = c, s
+    return best
+
+
 def find_food(ctx):
     yield from fetch_dropped(ctx)       # #59
     food = first_item(ctx, lambda i: i.get("food"))
     if food and ctx.state["self"].get("stats", {}).get("hunger", 0) > 0.1:
         res = yield [{"op": "eat", "item": food["id"]}]
         return ok(res)
+    if FOOD_TACTIC == "pantry":
+        c = pantry_target(ctx)
+        if c:
+            m = me(ctx)
+            ctx.log("pantry", x=c["x"], y=c["y"], type=c.get("type"), n=c.get("n"),
+                    dist=round(math.hypot(c["x"] - m["x"], c["y"] - m["y"]), 1))
+            there = yield from approach(ctx, c["x"], c["y"], c["z"], within=15)
+            if not there:
+                return False            # on the way: the next find_food walks on
     return (yield from loot(ctx, ["Food", "Weapon", "Makeshift"]))   # see find_water
 
 

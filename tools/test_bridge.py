@@ -940,6 +940,25 @@ r = run([{"op": "drink"}])
 check("drink: finds the water bottle", queue_types() == ["ISDrinkFluidAction"] and r == ["running|nil"], str(r))
 lua.execute("_INV = { _thing('Base.WaterBottle') }")
 check("drink: empty bottle -> failed 'no_water_carried'", run([{"op": "drink"}]) == ["failed|no_water_carried"])
+# #60 DRINKS: a can of cola counts only with DRINKS on; beer never
+lua.execute("""
+FluidCategory = FluidCategory or { Beverage = "Beverage" }
+function _can(alc) local it = _thing('Base.Pop')
+    it.getFluidContainer = function() return { isEmpty = function() return false end,
+        getSpecificFluidAmount = function() return 0 end, getAmount = function() return 0.3 end,
+        isAllCategory = function(_, c) return c == "Beverage" end, isPoisonous = function() return false end,
+        getProperties = function() return { getAlcohol = function() return alc end,
+                                            getThirstChange = function() return -30 end } end } end
+    return it end
+_INV = { _can(0) }""")
+r0 = run([{"op": "drink"}])
+lua.execute("ZBB.Ops.DRINKS = true")
+r1 = run([{"op": "drink"}])
+lua.execute("_INV = { _can(0.5) }")
+r2 = run([{"op": "drink"}])
+lua.execute("ZBB.Ops.DRINKS = false; _INV = {}")
+check("DRINKS: cola -- off: no_water_carried; on: drunk; beer: no", r0 == ["failed|no_water_carried"]
+      and r1 == ["running|nil"] and r2 == ["failed|no_water_carried"], str((r0, r1, r2)))
 # live 2026-11-28: a spawned bottle is SEALED; vanilla opens it with a recipe first
 lua.execute("""
 _HL_SAVE, _SM_SAVE, _DF_SAVE = HandcraftLogic.new, getScriptManager, ISInventoryPaneContextMenu.onDrinkFluid

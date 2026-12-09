@@ -493,8 +493,18 @@ st = base_state(self__stats={"hunger": 0.0, "thirst": 0.7})
 st["vision"]["water"] = [{"x": 104, "y": 198, "z": 0, "litres": 20.0, "tainted": True}]
 fb = FakeBridge(st)
 agent = RT.Agent(fb, None, dict(W))
+U.WATER_TACTIC = "orig"
 drive(agent, 4)
-check("a TAINTED sink is not used", not any(a and a[0]["op"] == "drink" and "x" in a[0] for m, a in fb.sent),
+check("a TAINTED sink is not used (orig)", not any(a and a[0]["op"] == "drink" and "x" in a[0] for m, a in fb.sent),
+      str(fb.sent[:2]))
+st = base_state(self__stats={"hunger": 0.0, "thirst": 0.7})
+st["vision"]["water"] = [{"x": 104, "y": 198, "z": 0, "litres": 20.0, "tainted": True}]
+fb = FakeBridge(st)
+agent = RT.Agent(fb, None, dict(W))
+U.WATER_TACTIC = "taint"
+drive(agent, 4)
+check("...taint (#60 default): thirst 0.7, only it near -> drunk with allow_tainted",
+      any(a and a[0] == {"op": "drink", "x": 104, "y": 198, "z": 0, "allow_tainted": True} for m, a in fb.sent),
       str(fb.sent[:2]))
 
 # live run 3: 31 of 32 containers unreachable behind closed doors
@@ -1726,6 +1736,70 @@ except StopIteration:
     a = None
 check("...armed again with a real weapon -> forgotten", a is None and w2.dropped is None, str(a))
 R.REGRAB = "orig"
+
+# #60 PANTRY: hungry, no food carried, nothing near -> the remembered grocer stand, not the far crate
+R.FOOD_TACTIC = "pantry"
+w = World()
+w.containers["300,200,0"] = {"x": 300, "y": 200, "z": 0, "type": "grocerstand", "n": 5, "searched": False}
+w.containers["250,200,0"] = {"x": 250, "y": 200, "z": 0, "type": "crate", "n": 2, "searched": False}
+w.containers["130,200,0"] = {"x": 130, "y": 200, "z": 0, "type": "corpse", "n": 4, "searched": False}
+ctx = R.Ctx(w); ctx.state = base_state()
+t = R.pantry_target(ctx)
+check("PANTRY: a grocer stand 200 off beats a crate 150 off and a corpse 30 off", t and t["x"] == 300, str(t))
+a = next(R.find_food(ctx))
+check("...find_food walks toward it", a[0]["op"] == "walk_to" and a[0]["x"] > 100, str(a))
+w.containers["110,200,0"] = {"x": 110, "y": 200, "z": 0, "type": "fridge", "n": 2, "searched": False}
+check("...a fridge 10 off -> no long walk (loot takes it)", R.pantry_target(ctx) is None)
+R.FOOD_TACTIC = "orig"
+w2 = World(); w2.containers = {k: v for k, v in w.containers.items() if k != "110,200,0"}
+ctx = R.Ctx(w2); ctx.state = base_state()
+_kinds = []
+ctx.log = lambda kind, **kw: _kinds.append(kind)
+try:
+    next(R.find_food(ctx))
+except StopIteration:
+    pass
+check("...orig: no pantry walk", "pantry" not in _kinds, str(_kinds))
+
+# #60 SIP / TETHER
+w = World()
+w.water["112,200,0"] = {"x": 112, "y": 200, "z": 0, "litres": 50, "tainted": False}
+st = base_state(self__stats={"hunger": 0.0, "thirst": 0.15})
+U.WATER_TACTIC = "orig"
+u0 = U.urgencies(U.features(st, w))["find_water"]
+U.WATER_TACTIC = "sip"
+u1 = U.urgencies(U.features(st, w))["find_water"]
+check("SIP: thirst 0.15, a tap 12 off -> drink now (orig %.2f, sip %.2f)" % (u0, u1), u1 >= 0.7 > u0)
+w.water["112,200,0"]["x"] = 150; w.water = {"150,200,0": w.water["112,200,0"]}
+u2 = U.urgencies(U.features(st, w))["find_water"]
+check("...the tap 50 off -> as orig", abs(u2 - u0) < 1e-9, "%.2f" % u2)
+U.WATER_TACTIC = "tether"
+R.FOOD_TACTIC = "pantry"
+w = World()
+w.water["400,200,0"] = {"x": 400, "y": 200, "z": 0, "litres": 50, "tainted": False}
+w.containers["300,200,0"] = {"x": 300, "y": 200, "z": 0, "type": "grocerstand", "n": 5, "searched": False}
+w.containers["380,200,0"] = {"x": 380, "y": 200, "z": 0, "type": "fridge", "n": 2, "searched": False}
+ctx = R.Ctx(w); ctx.state = base_state()
+t = R.pantry_target(ctx)
+check("TETHER: the fridge by the tap, not the nearer grocer stand 100 from water", t and t["x"] == 380, str(t))
+U.WATER_TACTIC = "orig"
+check("...orig: the grocer stand", R.pantry_target(ctx)["x"] == 300)
+# #60 TAINT: only a tainted barrel 8 off, a clean tap 500 off
+w = World()
+w.water["108,200,0"] = {"x": 108, "y": 200, "z": 0, "litres": 50, "tainted": True}
+w.water["600,200,0"] = {"x": 600, "y": 200, "z": 0, "litres": 50, "tainted": False}
+ctx = R.Ctx(w); ctx.state = base_state(self__stats={"hunger": 0.0, "thirst": 0.3})
+U.WATER_TACTIC = "sip"
+check("TAINT: sip ignores the barrel", not U.features(ctx.state, w)["water_near"])
+a = next(R.find_water(ctx))
+check("...sip walks toward the far tap (a 20-tile leg)", a[0]["op"] == "walk_to" and a[0]["x"] >= 119, str(a))
+U.WATER_TACTIC = "taint"
+check("...taint: the barrel counts", U.features(ctx.state, w)["water_near"])
+w.clear_intent("water")
+a = next(R.find_water(ctx))
+check("...taint goes to the barrel", a[0]["op"] in ("walk_to", "drink") and a[0]["x"] < 112, str(a))
+U.WATER_TACTIC = "orig"
+R.FOOD_TACTIC = "orig"
 
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
