@@ -237,7 +237,9 @@ def grow_plot():
     Returns (x, y, z) or None."""
     P.give("Base.HandShovel")
     P.give("Base.CarrotSeed", 5)
-    P.give("Base.WaterBottle")
+    # a spawned bottle holds Water OR CarbonatedWater at random, and only
+    # Water / TaintedWater waters a plant (live 2026-12-09: the one bottle was soda)
+    P.give("Base.WaterBottle", 3)
     x, y, z = me()
     for r in (2, 3, 4, 5, 6):
         for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r), (r, r), (-r, -r)):

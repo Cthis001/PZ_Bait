@@ -78,6 +78,13 @@ h.check("...completed: the plot is seeded", h.status() == ["completed|nil"]
 
 st = h.run([{"op": "water_crop", "x": PX, "y": PY}])
 h.check("water with nothing to pour -> failed 'no_water_carried'", st == ["failed|no_water_carried"], str(st))
+L.execute("""
+_SODA = _can(); _SODA._soda = true; table.insert(_INV, _SODA)
+ISFarmingMenu.getWaterUsesInteger = function(it) return it._soda and 0 or it:getCurrentUses() end""")
+st = h.run([{"op": "water_crop", "x": PX, "y": PY}])
+h.check("a bottle of carbonated water only (the menu counts 0 waterings) -> 'no_water_carried' (live: dropped_mid_group)",
+        st == ["failed|no_water_carried"], str(st))
+L.execute("_INV = {}")
 L.execute("table.insert(_INV, _can())")
 h.run([{"op": "water_crop", "x": PX, "y": PY}])
 h.check("water -> walk, equip the can, ISWaterPlantAction (10 uses for a dry plot)",
