@@ -532,6 +532,7 @@ def window_test(ctx):
 def loot_building(ctx):
     yield from tire_test(ctx)           # A/B forcing only (#5)
     yield from window_test(ctx)         # A/B forcing only (#22)
+    yield from _skills.skill_test(ctx)  # A/B forcing only (skill routines)
     yield from fetch_dropped(ctx)       # a weapon a fall dropped first (#59)
     got = yield from loot_bodies(ctx)      # the fresh kills first (#51)
     got = (yield from fetch_weapon(ctx)) or got

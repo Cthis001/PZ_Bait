@@ -231,6 +231,42 @@ check("routines registered: forage, boil_water, salvage, mechanic from skills.py
       all(R.ROUTINES[g] is S.ROUTINES[g] for g in ("forage", "boil_water", "salvage", "mechanic"))
       and R.ROUTINES["farm"] is R.farm and set(U.GOALS) >= set(S.ROUTINES))
 
+# ------------------------------------------------------------------ A/B forcing
+print("=== skill test (--skill-test) ===")
+logged = []
+
+
+def st_drive(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    ctx.log = lambda kind, **kw: logged.append((kind, kw))
+    return drive(lambda c: S.skill_test(ctx), st, lambda a, c: ("failed", "nothing_spotted"))
+
+
+W = type("W", (), {})()
+R_Ctx = R.Ctx
+R.Ctx = lambda _: type("C", (), {"world": W, "state": None, "log": lambda self, *a, **k: None})()
+res, sent = st_drive(state())
+check("off unless ZB_SKILL_TEST -> nothing sent", sent == [] and logged == [], str(sent))
+S.SKILL_TEST = True
+U.SKILLS = frozenset({"forage", "salvage"})
+res, sent = st_drive(state(zombies=[{"x": 105, "y": 200, "dist": 5}]))
+check("a zombie within 20 -> no test", sent == [], str(sent))
+res, sent = st_drive(state())
+check("calm: runs the first --skills routine in TEST_ORDER (forage; boil_water not named)",
+      sent and sent[0]["op"] == "forage" and logged[0] == ("skill_test", {"goal": "forage"}), str((sent[:1], logged[:1])))
+res, sent = st_drive(state())
+check("...not again within TEST_EVERY_S", sent == [], str(sent))
+W.skill_test_at = 0
+logged.clear()
+res, sent = st_drive(state())
+check("...then the next one in turn (salvage)", logged and logged[0] == ("skill_test", {"goal": "salvage"}), str(logged))
+R.Ctx = R_Ctx
+S.SKILL_TEST = False
+U.SKILLS = frozenset()
+check("loot_building runs the skill test first (with the other A/B forcings)",
+      "_skills.skill_test(ctx)" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "routines.py")).read())
+
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
     sys.exit(1)

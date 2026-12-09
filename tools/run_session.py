@@ -1052,6 +1052,8 @@ def main(argv=None):
                          "when one can't be reached (agent/routines.py WINDOW TACTIC)")
     ap.add_argument("--tire-test", action="store_true",
                     help="#5 A/B only: calm, every 2.5 min Tom sprints until tired, so rest gets exercised")
+    ap.add_argument("--skill-test", action="store_true",
+                    help="skill A/B only: calm, every 2.5 min Tom runs the next --skills routine in turn")
     ap.add_argument("--window-test", action="store_true",
                     help="#22 A/B only: calm, every 2.5 min Tom gets in through the nearest window within 25")
     ap.add_argument("--fast-needs", action="store_true",
@@ -1082,6 +1084,7 @@ def main(argv=None):
     os.environ["ZB_WINDOW"] = args.window
     os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"
     os.environ["ZB_WINDOW_TEST"] = "1" if args.window_test else "0"
+    os.environ["ZB_SKILL_TEST"] = "1" if args.skill_test else "0"
     if not preflight(args):
         return 2
     if args.dry_run:

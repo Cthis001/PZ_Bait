@@ -16,6 +16,8 @@ The ops they drive (one Lua file and one test each):
 from __future__ import annotations
 
 import math
+import os
+import time
 
 import routines as R
 
@@ -216,3 +218,29 @@ def farm(ctx):
 
 
 ROUTINES = {"forage": forage, "boil_water": boil_water, "salvage": salvage, "mechanic": mechanic, "farm": farm}
+
+
+# ------------------------------------------------------------------ A/B forcing
+# A/B 2026-12-09 (9-min sprints, 6 lives each, all five routines on): no skill
+# goal was picked once -- no need came up in 9 minutes (never hungry with no
+# food, never carrying tainted water) -- so the arms measured nothing.
+# SKILL TEST (run_session --skill-test): calm, at most once each
+# R.TEST_EVERY_S, run the next routine named in --skills, in turn. Give the
+# items it needs with --give (Base.WaterDish spawns holding tainted water).
+SKILL_TEST = os.environ.get("ZB_SKILL_TEST") == "1"
+TEST_ORDER = ("boil_water", "forage", "salvage", "mechanic")
+
+
+def skill_test(ctx):
+    if not SKILL_TEST or time.time() - getattr(ctx.world, "skill_test_at", 0) < R.TEST_EVERY_S:
+        return
+    names = [g for g in TEST_ORDER if g in R.U.SKILLS]
+    if not names or not R._test_calm(ctx):
+        return
+    i = getattr(ctx.world, "skill_test_i", 0)
+    g = names[i % len(names)]
+    ctx.world.skill_test_i, ctx.world.skill_test_at = i + 1, time.time()
+    t0 = time.time()
+    ctx.log("skill_test", goal=g)
+    got = yield from ROUTINES[g](ctx)
+    ctx.log("skill_test_end", goal=g, ok=bool(got), s=round(time.time() - t0))
