@@ -1315,9 +1315,9 @@ check("...rested -> stands, logs rest_end rested", a == [{"op": "stand"}] and lg
 c6, lg6 = _fz([])
 c6.state["self"]["moodles"] = {"ENDURANCE": 3}
 g6 = R.rest(c6); next(g6); g6.send([{"status": "completed"}])
-c6.state["vision"]["far"] = [{"id": 5, "x": 112.5, "y": 200.5, "z": 0, "dist": 12.0}]
+c6.state["vision"]["far"] = [{"id": 5, "x": 112.5, "y": 200.5, "z": 0, "dist": 12.0, "aware": True}]
 a = g6.send([{"status": "completed"}])
-check("...one comes within 15 while sitting -> interrupted, stands", a == [{"op": "stand"}]
+check("...one that sees him comes within 15 while sitting -> interrupted, stands", a == [{"op": "stand"}]
       and lg6[-1][1]["outcome"] == "interrupted", str((a, lg6)))
 c6, lg6 = _fz([_zz(1, 108.5, 200.5)])
 a = next(R.rest(c6))
@@ -1800,6 +1800,79 @@ a = next(R.find_water(ctx))
 check("...taint goes to the barrel", a[0]["op"] in ("walk_to", "drink") and a[0]["x"] < 112, str(a))
 U.WATER_TACTIC = "orig"
 R.FOOD_TACTIC = "orig"
+
+# #5 REST TACTIC
+w = World()
+st = base_state(); st["self"]["moodles"] = {"ENDURANCE": 1}
+w.resting = True
+U.REST_TACTIC = "orig"
+r0 = U.urgencies(U.features(st, w))["rest"]
+U.REST_TACTIC = "finish"
+r1 = U.urgencies(U.features(st, w))["rest"]
+w.resting = False
+r2 = U.urgencies(U.features(st, w))["rest"]
+check("REST finish: sitting at moodle 1 -> rest holds (orig %.2f, finish %.2f, not sitting %.2f)" % (r0, r1, r2),
+      r0 == 0 and r1 > 0.5 and r2 == 0)
+ctx = R.Ctx(World()); ctx.state = base_state()
+ctx.state["vision"]["zombies"] = [{"x": 110, "y": 200, "dist": 10.0, "aware": False, "reach": True}]
+U.REST_TACTIC = "finish"
+c1 = R._rest_clear(ctx)
+U.REST_TACTIC = "aware"
+c2 = R._rest_clear(ctx)
+ctx.state["vision"]["zombies"][0]["aware"] = True
+c3 = R._rest_clear(ctx)
+ctx.state["vision"]["zombies"] = [{"x": 106, "y": 200, "dist": 6.0, "aware": False, "reach": True}]
+c4 = R._rest_clear(ctx)
+check("REST aware: an unaware one at 10 doesn't stop a rest; aware at 10 or any at 6 does",
+      not c1 and c2 and not c3 and not c4, str((c1, c2, c3, c4)))
+U.REST_TACTIC = "orig"
+
+
+# #22 WINDOW TACTIC: drive enter_window with scripted acks
+def _drive_window(acks):
+    ctx = R.Ctx(World()); ctx.state = base_state()
+    g = R.enter_window(ctx, {"x": 105, "y": 200, "z": 0, "type": "window"})
+    ops, out = [], None
+    try:
+        a = next(g)
+        while True:
+            ops.append(a[0]["op"])
+            st, why = acks.pop(0) if acks else ("completed", None)
+            a = g.send([{"status": st, "reason": why}])
+    except StopIteration as e:
+        out = e.value
+    return ops, out
+
+
+R.WINDOW_TACTIC = "orig"
+ops, out = _drive_window([("completed", None), ("failed", "window_closed (open_door it first)")])
+check("WINDOW orig: opened, shut again -> climb fails, gives up", ops == ["open_door", "climb_window"] and not out, str(ops))
+R.WINDOW_TACTIC = "retry"
+ops, out = _drive_window([("completed", None), ("failed", "window_closed (open_door it first)")])
+check("...retry: smash, clear the glass, climb", ops == ["open_door", "climb_window", "smash_window", "clear_glass",
+                                                         "climb_window"] and out, str(ops))
+R.WINDOW_TACTIC = "orig"
+
+# A/B forcing: TIRE TEST sprints until the moodle reaches 2; WINDOW TEST enters the nearest window
+R.TIRE_TEST = True
+ctx = R.Ctx(World()); ctx.state = base_state(); ctx.state["self"]["moodles"] = {"ENDURANCE": 0}
+g = R.tire_test(ctx); a = next(g)
+a2 = g.send([{"status": "completed"}])
+ctx.state["self"]["moodles"]["ENDURANCE"] = 2
+try:
+    g.send([{"status": "completed"}]); done = False
+except StopIteration:
+    done = True
+check("TIRE TEST: sprint legs back and forth, stop once tired", a[0]["op"] == "sprint_to" and a2[0]["x"] != a[0]["x"]
+      and done, str((a, a2)))
+check("...not again within TEST_EVERY_S", list(R.tire_test(ctx)) == [])
+R.TIRE_TEST = False
+R.WINDOW_TEST = True
+ctx = R.Ctx(World()); ctx.state = base_state()
+ctx.state["vision"]["exits"] = [{"type": "window", "x": 110, "y": 200, "z": 0, "open": True}]
+a = next(R.window_test(ctx))
+check("WINDOW TEST: climbs the open window in reach", a[0] == {"op": "climb_window", "x": 110, "y": 200, "z": 0}, str(a))
+R.WINDOW_TEST = False
 
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
