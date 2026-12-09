@@ -265,6 +265,12 @@ local function putInventory(p)
             local wl = ZBB.Ops.waterIn(it)
             if wl > 0 then a.water = (a.water or 0) + wl end
         end
+        -- BOIL (#62, ZBB_OpsBoil.lua): tainted litres, and a pot that can boil them
+        if ZBB.Boil and ZBB.Boil.taintedIn then
+            local tl = ZBB.Boil.taintedIn(it)
+            if tl > 0 then a.tainted = (a.tainted or 0) + tl end
+            if ZBB.Boil.boils(it) then a.pot = true end
+        end
     end
     -- one pcall for the whole walk (see the vision-scan note on cost); the
     -- aggregate is emitted afterwards, so an error loses entries, never JSON
@@ -300,6 +306,8 @@ local function putInventory(p)
         if a.rag then put(',"rag":true') end
         if a.cotton then put(',"cotton":true') end
         if a.water then put(',"water":') put(num(a.water)) end
+        if a.tainted then put(',"tainted":') put(num(a.tainted)) end
+        if a.pot then put(',"pot":true') end
         if a.bag then put(',"bag":true') end
         if a.med then put(',"med":true') end
         if a.key then put(',"key":true') end
@@ -503,7 +511,14 @@ local function putVision(p, sq)
     put(',"containers":[') put(table.concat(cs, ",")) put(']')
     put(',"plants":[') put(table.concat(ps, ",")) put(']')
     put(',"water":[') put(table.concat(ws, ",")) put(']')
-    put(',"exits":[') put(table.concat(es, ",")) put(']}')
+    put(',"exits":[') put(table.concat(es, ",")) put(']')
+    -- lists the per-routine op files add (vehicles: ZBB_OpsMechanic.lua);
+    -- each in its own pcall, so one failing costs only its own list
+    for key, fn in pairs(S.EXTRA_VISION or {}) do
+        local okX, js = pcall(fn, p, sq)
+        put(',') put(q(key)) put(':') put((okX and type(js) == "string") and js or "[]")
+    end
+    put('}')
 end
 
 local function putWorld(sq)

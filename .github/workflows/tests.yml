@@ -25,6 +25,19 @@ jobs:
           python tools/test_paired_sampler.py
           python tools/test_scenarios.py
           python tools/test_state_build.py
+      # one step per routine, so each passes or fails on its own
+      - name: Skill routine tests
+        run: python agent/test_skills.py
+      - name: Op test - farm
+        run: python tools/test_op_farm.py
+      - name: Op test - forage
+        run: python tools/test_op_forage.py
+      - name: Op test - build and dismantle
+        run: python tools/test_op_build.py
+      - name: Op test - mechanic
+        run: python tools/test_op_mechanic.py
+      - name: Op test - boil water
+        run: python tools/test_op_boil.py
       - name: Metrics tests
         run: |
           python learning/metrics/test_acquisition.py

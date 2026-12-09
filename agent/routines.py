@@ -1585,9 +1585,15 @@ def craft_item(ctx):
 
 
 def forage(ctx):
-    return False                      # op not built yet (utility is 0)
+    return False                      # replaced by skills.forage (end of this file)
 
 
 ROUTINES = {"loot_building": loot_building, "find_water": find_water, "find_food": find_food,
             "heal_self": heal_self, "flee_area": flee_area, "fight_zombies": fight_zombies, "rest": rest,
             "farm": farm, "craft_item": craft_item, "forage": forage}
+
+# SKILL ROUTINES (agent/skills.py, each tested on its own in agent/test_skills.py):
+# forage, boil_water, salvage, mechanic; and farm with every ripe plant harvested
+# first, only when ZB_SKILLS names it (the default farm stays as it was)
+import skills as _skills  # noqa: E402  (skills uses this module's helpers)
+ROUTINES.update({g: fn for g, fn in _skills.ROUTINES.items() if g != "farm" or "farm" in U.SKILLS})

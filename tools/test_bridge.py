@@ -902,7 +902,8 @@ missing = lua.eval("""function()
     table.sort(out); return table.concat(out, ",") end""")()
 check("every whitelisted op is implemented or listed as pending with a reason", missing == "", missing)
 n_impl = lua.eval("function() local n = 0 for op in pairs(ZBB.Cmd.OPS) do if ZBB.Cmd.IMPL[op] then n = n + 1 end end return n end")()
-check(f"42 of 44 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand, hold, take_floor; have {n_impl})", n_impl == 42)
+# + forage, build, dismantle, mechanic, fire, boil: each in its own ZBB_Ops<Routine>.lua with its own test (tools/test_op_*.py)
+check(f"48 of 48 ops implemented (29 trimmed plan + till, fill_water, stomp, smash_window, clear_glass, rip, take_curtain, step_to, strip, shelter, wash_rags, sit, stand, hold, take_floor, dismantle, mechanic, fire, boil; have {n_impl})", n_impl == 48)
 
 # eat: food in a bag -> transfer then eat, completed only after the LAST action
 lua.execute("_INV = { _food('Base.Apple', true) }")
@@ -1787,9 +1788,9 @@ check("craft without inputs -> failed 'missing_inputs_or_tools'",
       run([{"op": "craft", "recipe": "MakePlank"}]) == ["failed|missing_inputs_or_tools"])
 check("craft unknown recipe -> failed", run([{"op": "craft", "recipe": "Nope"}]) == ["failed|unknown_recipe:Nope"])
 
-# pending ops say why
+# forage is built now (ZBB_OpsForage.lua, tools/test_op_forage.py); with no search manager it says so
 r = run([{"op": "forage"}])
-check("forage -> not_implemented with the reason", r and r[0].startswith("not_implemented|") and "ISSearchManager" in r[0], str(r))
+check("forage with no search manager -> failed with the reason", r == ["failed|no_search_manager"], str(r))
 
 # nothing in ZBB_Ops may call a walk helper WITHOUT keepActions (the stub raises)
 src = open(os.path.join(MOD, "client", "ZBB_Ops.lua"), encoding="utf-8").read()

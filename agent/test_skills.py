@@ -1,0 +1,237 @@
+"""
+The skill routines of agent/skills.py, each on its own, against a scripted
+bridge: the routine yields actions, a responder answers each with the ack the
+bridge would give (the reasons are the ones tools/test_op_*.py prove the ops
+return). Plus the ZB_SKILLS gate in utility.urgencies.
+
+    python agent/test_skills.py
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import routines as R  # noqa: E402
+import skills as S  # noqa: E402
+import utility as U  # noqa: E402
+
+FAILS = []
+
+
+def check(name, cond, detail=""):
+    print(f"  [{'ok  ' if cond else 'FAIL'}] {name}" + (f"  -- {detail}" if detail and not cond else ""))
+    if not cond:
+        FAILS.append(name)
+
+
+def state(**kw):
+    st = {"self": {"x": 100.5, "y": 200.5, "z": 0, "health": 100, "stats": {}},
+          "inventory": [], "vision": {"zombies": [], "containers": [], "water": [], "plants": [], "vehicles": []}}
+    for k, v in kw.items():
+        if k in ("zombies", "containers", "water", "plants", "vehicles", "campfires"):
+            st["vision"][k] = v
+        else:
+            st[k] = v
+    return st
+
+
+def drive(fn, st, respond, limit=200):
+    """Run routine fn on state st; respond(action, ctx) -> (status, reason). Returns (result, ops sent)."""
+    ctx = R.Ctx(None)
+    ctx.state = st
+    gen = fn(ctx)
+    sent = []
+    try:
+        acts = next(gen)
+        for _ in range(limit):
+            sent.append(acts[0])
+            status, why = respond(acts[0], ctx)
+            acts = gen.send([{"status": status, "reason": why}])
+        raise RuntimeError("routine did not end")
+    except StopIteration as e:
+        return e.value, sent
+
+
+def ops(sent):
+    return [a["op"] + (":" + a["act"] if "act" in a else "") for a in sent]
+
+
+# ------------------------------------------------------------------ forage
+print("=== forage ===")
+seq = iter(["nothing_spotted", "nothing_spotted", "ok", "ok", "ok"])
+
+
+def r_forage(a, ctx):
+    if a["op"] == "forage":
+        n = next(seq)
+        return ("completed", None) if n == "ok" else ("failed", n)
+    return ("completed", None)
+
+
+res, sent = drive(S.forage, state(), r_forage)
+check("nothing spotted -> stand a moment, ask again, then walk a step; stops after 3 pick-ups",
+      res is True and ops(sent) == ["forage", "idle", "forage", "walk_to", "forage", "forage", "forage"], str(ops(sent)))
+check("...the step is FORAGE_STEP tiles (inside the search radius)",
+      abs(((sent[3]["x"] - 100.5) ** 2 + (sent[3]["y"] - 200.5) ** 2) ** 0.5 - S.FORAGE_STEP) <= 0.75, str(sent[3]))
+res, sent = drive(S.forage, state(zombies=[{"x": 110.0, "y": 200.0, "dist": 9.5}]),
+                  lambda a, c: ("failed", "nothing_spotted") if a["op"] == "forage" else ("completed", None))
+walks = [a for a in sent if a["op"] == "walk_to"]
+check("a zombie to the east -> every step goes west, away from it",
+      res is False and walks and all(w["x"] < 100 for w in walks), str(walks[:2]))
+check("...and gives up after FORAGE_TRIES asks", len(walks) == S.FORAGE_TRIES, str(len(walks)))
+res, sent = drive(S.forage, state(), lambda a, c: ("failed", "search_mode_off (running, in a vehicle or busy)"))
+check("search mode can't go on -> ends at once, False", res is False and ops(sent) == ["forage"], str(ops(sent)))
+
+# ------------------------------------------------------------------ boil water
+print("=== boil water ===")
+POT_T = {"id": "Base.Pot", "n": 1, "pot": True, "tainted": 1.5, "water": 1.5}
+POT_E = {"id": "Base.Pot", "n": 1, "pot": True}
+FIRE = {"x": 103, "y": 200, "z": 0, "type": "campfire", "n": 0}
+check("no pot -> False at once", drive(S.boil_water, state(inventory=[{"id": "Base.WaterBottle", "n": 1, "tainted": 0.8}]),
+                                       lambda a, c: ("completed", None)) == (False, []))
+heat = iter(["still_tainted (heat 0.40 of 1.60)", "still_tainted (heat 1.20 of 1.60)", None])
+put = [False]
+
+
+def r_boil(a, ctx):
+    if a["op"] == "fire" and a["act"] == "light":
+        return ("failed", "no_fuel_in_fire") if not ctx.state.get("_fuel") else ("completed", None)
+    if a["op"] == "fire" and a["act"] == "fuel":
+        ctx.state["_fuel"] = True
+        return ("completed", None)
+    if a["op"] == "boil":
+        if not put[0]:
+            put[0] = True
+            return ("completed", None)
+        h = next(heat)
+        return ("failed", h) if h else ("completed", None)
+    return ("completed", None)
+
+
+res, sent = drive(S.boil_water, state(inventory=[POT_T], containers=[FIRE]), r_boil)
+check("pot of tainted water, an unlit empty campfire in view -> light (no fuel), fuel, light, pot in, wait until clean",
+      res is True and ops(sent) == ["fire:light", "fire:fuel", "fire:light", "boil", "idle", "boil", "idle", "boil", "idle", "boil"],
+      str(ops(sent)))
+check("...every fire / boil goes to the campfire's square", all((a["x"], a["y"]) == (103, 200) for a in sent if a["op"] in ("fire", "boil")))
+res, sent = drive(S.boil_water, state(inventory=[POT_T], campfires=[{"x": 104, "y": 201, "z": 0, "lit": False, "fuel": 0}]),
+                  lambda a, c: ("completed", None))
+check("a campfire in vision.campfires (none in containers) -> fire and boil go to its square",
+      any(a["op"] == "boil" for a in sent) and all((a["x"], a["y"]) == (104, 201) for a in sent if a["op"] in ("fire", "boil")),
+      str(sent))
+res, sent = drive(S.boil_water, state(inventory=[POT_E], containers=[FIRE],
+                                      water=[{"x": 99, "y": 205, "z": 0, "litres": 50, "tainted": True}]),
+                  lambda a, c: ("completed", None))
+check("an EMPTY pot and a tainted barrel in view -> fill_water (allow_tainted, the pot) first",
+      sent[0]["op"] == "fill_water" and sent[0]["allow_tainted"] is True and sent[0]["item"] == "Base.Pot"
+      and (sent[0]["x"], sent[0]["y"]) == (99, 205), str(sent[:1]))
+res, sent = drive(S.boil_water, state(inventory=[POT_E]), lambda a, c: ("completed", None))
+check("an empty pot and no tainted source in view -> False, nothing sent", res is False and sent == [], str(sent))
+res, sent = drive(S.boil_water, state(inventory=[POT_T]), lambda a, c: ("completed", None))
+check("no campfire in view and no stones -> False (3 x Base.Stone2 builds one)", res is False and sent == [], str(sent))
+built = []
+
+
+def r_build(a, ctx):
+    if a["op"] == "build":
+        built.append((a["x"], a["y"]))
+        return ("failed", "cannot_build_here") if len(built) == 1 else ("completed", None)
+    if a["op"] == "boil":
+        return ("completed", None)
+    return ("completed", None)
+
+
+res, sent = drive(S.boil_water, state(inventory=[POT_T, {"id": "Base.Stone2", "n": 3}]), r_build)
+check("3 stones, no campfire -> build 'Campfire' 2 tiles off (next spot when one refuses), then use it",
+      sent[0] == {"op": "build", "recipe": "Campfire", "x": 102, "y": 200, "z": 0} and len(built) == 2
+      and sent[2]["op"] == "fire" and (sent[2]["x"], sent[2]["y"]) == built[1], str(sent[:3]))
+boils = []
+
+
+def r_out(a, ctx):
+    if a["op"] == "boil":
+        boils.append(1)
+        return ("completed", None) if len(boils) == 1 else ("failed", "fire_went_out")
+    return ("completed", None)
+
+
+res, sent = drive(S.boil_water, state(inventory=[POT_T], containers=[FIRE]), r_out)
+check("the fire goes out mid-boil -> False (the next run lights it again)", res is False and sent[-1]["op"] == "boil", str(ops(sent)))
+
+# ------------------------------------------------------------------ salvage
+print("=== salvage ===")
+CONTS = [{"x": 104, "y": 200, "z": 0, "type": "shelves", "n": 0, "searched": True},
+         {"x": 101, "y": 201, "z": 0, "type": "counter", "n": 0, "searched": True},
+         {"x": 101, "y": 200, "z": 0, "type": "fridge", "n": 3, "searched": True},
+         {"x": 102, "y": 199, "z": 0, "type": "crate", "n": 0, "searched": False},
+         {"x": 100, "y": 200, "z": 0, "type": "corpse", "n": 0, "searched": True}]
+res, sent = drive(S.salvage, state(containers=CONTS), lambda a, c: ("completed", None))
+check("dismantles EMPTIED furniture only (searched, nothing in it, not a corpse), nearest first, 2 per run",
+      res is True and [(a["x"], a["y"]) for a in sent] == [(101, 201), (104, 200)] and ops(sent) == ["dismantle"] * 2,
+      str(sent))
+res, sent = drive(S.salvage, state(containers=CONTS), lambda a, c: ("failed", "no_tool"))
+check("no hammer or saw -> stops at the first refusal", res is False and len(sent) == 1, str(sent))
+
+# ------------------------------------------------------------------ mechanic
+print("=== mechanic ===")
+CAR = {"x": 106.0, "y": 201.0, "z": 0, "script": "Base.CarNormal",
+       "parts": [{"id": "SeatFrontLeft", "on": True}, {"id": "TireFrontLeft", "on": True},
+                 {"id": "Battery", "on": False}, {"id": "Radio", "on": True}]}
+tries = []
+
+
+def r_mech(a, ctx):
+    tries.append(a["part"])
+    return ("failed", "cannot_uninstall (tools, skill or the auto manual)") if a["part"] == "Radio" else ("completed", None)
+
+
+res, sent = drive(S.mechanic, state(vehicles=[CAR]), r_mech)
+check("the preferred FITTED part first (Radio; the battery is already gone), the next when refused",
+      res is True and tries == ["Radio", "TireFrontLeft"] and sent[0]["act"] == "uninstall"
+      and (sent[0]["x"], sent[0]["y"]) == (106, 201), str(tries))
+check("no car in view -> False", drive(S.mechanic, state(), lambda a, c: ("completed", None)) == (False, []))
+far = dict(CAR, x=120.0)
+res, sent = drive(S.mechanic, state(vehicles=[far, CAR]), lambda a, c: ("failed", "unreachable (no free tile next to the target)")
+                  if a["x"] == 106 else ("completed", None))
+check("nearest car unreachable -> on to the next car", res is True and [a["x"] for a in sent] == [106, 120], str(sent))
+
+# ------------------------------------------------------------------ farm (harvest first)
+print("=== farm ===")
+PL = [{"x": 104, "y": 200, "z": 0, "state": "seeded", "harvest": True},
+      {"x": 101, "y": 200, "z": 0, "state": "seeded", "harvest": True},
+      {"x": 102, "y": 200, "z": 0, "state": "seeded", "harvest": False}]
+res, sent = drive(S.farm, state(plants=PL), lambda a, c: ("completed", None))
+check("a ripe plant in view -> harvest the nearest", res is True and sent == [{"op": "harvest", "x": 101, "y": 200, "z": 0}], str(sent))
+res, sent = drive(S.farm, state(plants=PL), lambda a, c: ("failed", "unreachable") if a["x"] == 101 else ("completed", None))
+check("...unreachable -> the next ripe one", res is True and [a["x"] for a in sent] == [101, 104], str(sent))
+res, sent = drive(S.farm, state(plants=PL[2:], inventory=[{"id": "Base.CarrotSeed", "n": 5}]), lambda a, c: ("completed", None))
+check("nothing ripe -> the seed cycle (routines.farm: water / plant / till)", res is True and sent[0]["op"] in ("water_crop", "till", "plant"),
+      str(sent))
+
+# ------------------------------------------------------------------ the ZB_SKILLS gate
+print("=== utility gate ===")
+f = U.features(state(inventory=[POT_T], plants=PL, vehicles=[CAR], containers=CONTS))
+f.update(hunger=0.3, thirst=0.0, health=100.0, food_n=0, pressure=0.0)
+U.SKILLS = frozenset()
+u = U.urgencies(f)
+check("ZB_SKILLS empty (the default): forage, boil_water, salvage, mechanic all 0; farm as before (0: no seeds)",
+      all(u[g] == 0 for g in ("forage", "boil_water", "salvage", "mechanic", "farm")), str({g: u[g] for g in S.ROUTINES}))
+U.SKILLS = frozenset(["forage", "boil_water", "salvage", "mechanic", "farm"])
+u = U.urgencies(f)
+check("all named: each scores when its need is there (no food, a tainted pot, emptied furniture, a car, a ripe plant)",
+      u["forage"] == U.FORAGE_U and u["boil_water"] == U.BOIL_U and u["salvage"] == U.SALVAGE_U
+      and u["mechanic"] == U.MECHANIC_U and u["farm"] == U.HARVEST_U, str({g: u[g] for g in S.ROUTINES}))
+f2 = dict(f, pressure=3.0)
+u2 = U.urgencies(f2)
+check("...and none of them with a crowd about (calm 0)", all(u2[g] == 0 for g in S.ROUTINES), str({g: u2[g] for g in S.ROUTINES}))
+f3 = dict(f, food_n=2)
+check("...forage 0 while food is carried", U.urgencies(f3)["forage"] == 0)
+f4 = dict(f, water_l=3.0)
+check("...boil 0 with 1.5 L of clean water carried", U.urgencies(f4)["boil_water"] == 0)
+U.SKILLS = frozenset()
+check("routines registered: forage, boil_water, salvage, mechanic from skills.py; farm stays routines.farm by default",
+      all(R.ROUTINES[g] is S.ROUTINES[g] for g in ("forage", "boil_water", "salvage", "mechanic"))
+      and R.ROUTINES["farm"] is R.farm and set(U.GOALS) >= set(S.ROUTINES))
+
+if FAILS:
+    print(f"\n{len(FAILS)} FAILED: {FAILS}")
+    sys.exit(1)
+print("\nALL SKILL ROUTINE TESTS PASSED")

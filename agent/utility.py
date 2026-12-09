@@ -24,7 +24,14 @@ import os
 import time
 
 GOALS = ("loot_building", "find_water", "find_food", "forage", "farm",
-         "craft_item", "flee_area", "fight_zombies", "heal_self", "rest")
+         "craft_item", "flee_area", "fight_zombies", "heal_self", "rest",
+         "boil_water", "salvage", "mechanic")
+# SKILL ROUTINES (user, 2026-12-08: farm/harvest, forage, build/dismantle, mechanic,
+# boil water, each tested on its own; agent/skills.py). Each scores 0 unless named
+# in ZB_SKILLS (run_session --skills forage,boil_water,...): a routine joins the
+# defaults only after a 9-minute sprint A/B shows it helps (the decision rule).
+SKILLS = frozenset(s for s in os.environ.get("ZB_SKILLS", "").split(",") if s)
+FORAGE_U, BOIL_U, SALVAGE_U, MECHANIC_U, HARVEST_U = 0.35, 0.45, 0.12, 0.1, 0.4
 SWITCH_RATIO, SWITCH_MARGIN = 1.25, 0.05
 # live (horde15_town 3): find_food <-> flee_area 25 times in 3.5 min (gate #17).
 # A flee_area routine ends, find_food leads narrowly; a moment later flee_area
@@ -107,7 +114,7 @@ PACK_HP, PACK_FIGHT, PACK_FIGHT_TOP, PACK_FLEE_FROM = 70.0, 0.7, 4.5, 3.5
 # control 20261207_032144 5.2, 1 death, 33.9, 7 left. pack is the default.
 EVADE_TACTIC = os.environ.get("ZB_EVADE", "pack")
 PRESSURE_FALL_S = 15.0
-NOT_BUILT = {"forage": "op not built (ISSearchManager)", "craft_item": "no useful recipe chosen yet"}
+NOT_BUILT = {"craft_item": "no useful recipe chosen yet"}
 
 
 def load_weights(path: str | None = None) -> dict:
@@ -186,6 +193,13 @@ def features(st: dict, world=None) -> dict:
             world.water_dist(st, SIP_R) is not None
             or (WATER_TACTIC in ("taint", "drinks") and stats.get("thirst", 0.0) >= TAINT_T
                 and world.water_dist(st, SIP_R, tainted=True) is not None))),
+        # skill routines (see SKILLS): what each needs before it is worth a try
+        "tainted_l": sum(i.get("tainted", 0.0) for i in inv),
+        "pot": any(i.get("pot") for i in inv),
+        "ripe": sum(1 for p in vis.get("plants", []) if p.get("harvest")),
+        "cars": len(vis.get("vehicles", [])),
+        "empty_furniture": sum(1 for c in vis.get("containers", []) if c.get("searched") and c.get("n", 0) == 0
+                               and c.get("type") not in ("corpse", "campfire")),
     }
     return f
 
@@ -262,12 +276,19 @@ def urgencies(f: dict) -> dict:
         "loot_building": (0.3 + 0.3 * (1 - stock)) * (1.0 if (f["carry_room"] > 1.0 or f["overloaded"]) else 0.2)
                          * (1.0 if f["unsearched"] > 0 else 0.7)
                          + unarmed_boost,
-        "farm": 0.25 if f["seeds"] > 0 else 0.0,
+        "farm": (0.25 if f["seeds"] > 0 else 0.0) + (HARVEST_U * calm if "farm" in SKILLS and f.get("ripe", 0) > 0 else 0.0),
         "rest": (REST_U * max(calm, REST_CALM_FLOOR)
                  if (f.get("endur", 0) >= REST_EN or f["health"] < REST_HP
                      or (REST_TACTIC != "orig" and f.get("resting") and f.get("endur", 0) >= 1)) else 0.0),
         "craft_item": 0.0,
-        "forage": 0.0,
+        # no food carried and getting hungry, calm: search the ground (ZBB_OpsForage.lua)
+        "forage": (FORAGE_U * calm if "forage" in SKILLS and f["food_n"] == 0 and f["hunger"] >= 0.15 else 0.0),
+        # a pot of tainted water and little clean: boil it (ZBB_OpsBoil.lua)
+        "boil_water": (BOIL_U * calm if "boil_water" in SKILLS and f.get("pot") and f.get("tainted_l", 0) > 0
+                       and f["water_l"] - f.get("tainted_l", 0) < 0.5 else 0.0),
+        # quiet, nothing better: planks and nails from emptied furniture; parts off a car
+        "salvage": (SALVAGE_U * calm if "salvage" in SKILLS and f.get("empty_furniture", 0) > 0 else 0.0),
+        "mechanic": (MECHANIC_U * calm if "mechanic" in SKILLS and f.get("cars", 0) > 0 else 0.0),
     }
     if f.get("endur", 0) >= REST_EN:
         u["fight_zombies"] *= REST_FIGHT_DAMP

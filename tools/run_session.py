@@ -1041,6 +1041,9 @@ def main(argv=None):
                          "pantry walks only to food near known water; taint -- sip, and drink tainted water when thirsty with no clean "
                          "source within 40 (agent/utility.py SIP, TAINT); drinks -- taint, and soda and juice count as water "
                          "(ZBB_Ops waterIn DRINKS)")
+    ap.add_argument("--skills", default="",
+                    help="skill routines to switch on (agent/skills.py; all off by default until a sprint A/B): "
+                         "comma list of forage, boil_water, salvage, mechanic, farm")
     ap.add_argument("--rest", default="aware", choices=("orig", "finish", "aware"),
                     help="#5 A/B: finish -- once sitting, rest holds until endurance is fully back; aware -- finish, "
                          "and only aware or near zombies stop a rest (agent/utility.py REST TACTIC)")
@@ -1069,6 +1072,12 @@ def main(argv=None):
     os.environ["ZB_REGRAB"] = args.regrab
     os.environ["ZB_FOOD"] = args.food
     os.environ["ZB_WATER"] = args.water
+    _skills = [s for s in args.skills.split(",") if s]
+    _bad = sorted(set(_skills) - {"forage", "boil_water", "salvage", "mechanic", "farm"})
+    if _bad:
+        ap.error("--skills: unknown " + ",".join(_bad))
+    os.environ["ZB_SKILLS"] = ",".join(_skills)
+    os.environ["ZB_USER"] = args.user              # probes give test items to this account
     os.environ["ZB_REST"] = args.rest
     os.environ["ZB_WINDOW"] = args.window
     os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"
