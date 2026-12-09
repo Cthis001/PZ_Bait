@@ -267,6 +267,41 @@ U.SKILLS = frozenset()
 check("loot_building runs the skill test first (with the other A/B forcings)",
       "_skills.skill_test(ctx)" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "routines.py")).read())
 
+# ------------------------------------------------------------------ forage rather than starve (#37)
+print("=== find_food falls back to forage ===")
+U.SKILLS = frozenset({"forage"})
+
+
+def ff_drive(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    import world as Wm
+    ctx.world = Wm.World()
+    ctx.world.observe(st)
+    gen = R.find_food(ctx)
+    try:
+        return next(gen)
+    except StopIteration:
+        return None
+    except Exception as e:
+        return repr(e)
+
+
+hungry = dict(stats={"hunger": 0.3})
+st0 = state()
+st0["self"].update(hungry)
+a = ff_drive(st0)
+check("hungry, no food, nothing unsearched about (a forest), forage on -> forage", isinstance(a, list) and a[0]["op"] == "forage", str(a))
+U.SKILLS = frozenset()
+a = ff_drive(st0)
+check("...forage not in --skills -> no forage (the loot walk as before)", not (isinstance(a, list) and a[0]["op"] == "forage"), str(a))
+U.SKILLS = frozenset({"forage"})
+st1 = state(containers=[{"x": 104, "y": 200, "z": 0, "type": "fridge", "n": 3, "searched": False}])
+st1["self"].update(hungry)
+a = ff_drive(st1)
+check("...an unsearched fridge in view -> loot it, not forage", not (isinstance(a, list) and a[0]["op"] == "forage"), str(a))
+U.SKILLS = frozenset()
+
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
     sys.exit(1)

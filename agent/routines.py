@@ -650,6 +650,11 @@ def find_food(ctx):
             there = yield from approach(ctx, c["x"], c["y"], c["z"], within=15)
             if not there:
                 return False            # on the way: the next find_food walks on
+    # FORAGE RATHER THAN STARVE (scenario 10, #37): no food carried and nothing
+    # unsearched within reach (a forest) -- search the ground. find_food outranks
+    # the forage goal itself (hunger x 3 vs FORAGE_U), so the fallback lives here.
+    if "forage" in U.SKILLS and not ctx.world.unsearched(ctx.state):
+        return (yield from _skills.forage(ctx))
     return (yield from loot(ctx, ["Food", "Weapon", "Makeshift"]))   # see find_water
 
 

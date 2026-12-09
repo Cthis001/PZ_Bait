@@ -143,6 +143,31 @@ check("#9 judge: dropped junk (even BEFORE the horde step, as live), alive -> PA
 write(d, "agent.jsonl", summaries(T + 1, [100, 50, 0], dead_at=2))
 check("...never dropped, died -> FAIL", not SC.judge_overloaded(d)[0])
 
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}, {"t": T + 1500, "step": "window_end"}])
+cmd = lambda t, seq, op: {"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": op}]}
+ack = lambda t, seq, st: {"t": t, "kind": "ack", "seq": seq, "status": st}
+write(d, "agent.jsonl", summaries(T + 1, [100, 100]) + [cmd(T + 300, 1, "forage"), ack(T + 301, 1, "failed"),
+                                                       cmd(T + 320, 2, "forage"), ack(T + 330, 2, "completed")])
+ok, why = SC.SCENARIOS["forage_starve"]["judge"](d)
+check("#10 judge: a forage completed in the window, alive -> PASS", ok, why)
+write(d, "agent.jsonl", summaries(T + 1, [100, 100]) + [cmd(T + 300, 1, "forage"), ack(T + 301, 1, "failed"),
+                                                       cmd(T + 320, 2, "walk_to"), ack(T + 330, 2, "completed")])
+check("...only a failed forage (a walk completed) -> FAIL", not SC.judge_forage(d)[0], SC.judge_forage(d)[1])
+write(d, "agent.jsonl", summaries(T + 1, [100, 0], dead_at=1) + [cmd(T + 320, 2, "forage"), ack(T + 330, 2, "completed")])
+check("...died (T+11) before the first pick-up -> FAIL", not SC.judge_forage(d)[0], SC.judge_forage(d)[1])
+
+d = tempfile.mkdtemp()
+th = lambda t0, ts, dead_at=None: [{"t": t0 + i * 60, "kind": "summary", "hp": 100, "stats": {"thirst": x},
+                                    "dead": dead_at is not None and i >= dead_at} for i, x in enumerate(ts)]
+write(d, "scenario.jsonl", [{"t": T, "step": "start"}, {"t": T + 7200, "step": "window_end"}])
+write(d, "agent.jsonl", th(T + 1, [0.0, 0.3, 0.71, 0.2]))
+check("#2 judge: thirst peaked 0.71 (Thirsty 3), alive -> PASS", SC.judge_thirst(d)[0], SC.judge_thirst(d)[1])
+write(d, "agent.jsonl", th(T + 1, [0.0, 0.5, 0.85, 0.2]))
+check("...thirst 0.85 (Thirsty 4) -> FAIL", not SC.judge_thirst(d)[0])
+write(d, "scenario.jsonl", [{"t": T, "step": "start"}])
+check("...the run ended before the two days -> FAIL, said so", "never ran out" in SC.judge_thirst(d)[1])
+
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()
 write(d, "scenario.jsonl", [{"t": T, "step": "load"}])

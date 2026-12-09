@@ -227,12 +227,55 @@ def probe_mechanic():
     P.rec("mechanic", "SKIP", "no part could come off (tools, skill or the auto manual)")
 
 
+def _plot_at(s, x, y):
+    return next((pl for pl in s["vision"].get("plants", []) if pl["x"] == x and pl["y"] == y), None)
+
+
+def grow_plot():
+    """Till, sow and water a carrot plot near Tom. Run with run_session
+    --farming-speed 100 (sandbox FarmingSpeedNew) so it ripens inside the run.
+    Returns (x, y, z) or None."""
+    P.give("Base.HandShovel")
+    P.give("Base.CarrotSeed", 5)
+    P.give("Base.WaterBottle")
+    x, y, z = me()
+    for r in (2, 3, 4, 5, 6):
+        for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r), (r, r), (-r, -r)):
+            a, why = P.status(P.do([{"op": "till", "x": x + dx, "y": y + dy, "z": z}], timeout=90, tries=2))
+            if a != "completed":
+                continue
+            plot = (x + dx, y + dy, z)
+            a, why = P.status(P.do([{"op": "plant", "seed": "Base.CarrotSeed", "x": plot[0], "y": plot[1],
+                                     "z": z}], timeout=90))
+            print(f"      plot {plot[0]},{plot[1]}: plant {a} {why}", flush=True)
+            a, why = P.status(P.do([{"op": "water_crop", "x": plot[0], "y": plot[1], "z": z}], timeout=90))
+            print(f"      water {a} {why}; {_plot_at(P.st(), plot[0], plot[1])}", flush=True)
+            return plot
+    return None
+
+
 def probe_harvest():
     ripe_of = lambda s: [p for p in s["vision"].get("plants", []) if p.get("harvest")] or None
-    ripe = explore(ripe_of, steps=8, what="ripe plant")
+    ripe = ripe_of(P.st())
     if not ripe:
-        P.rec("harvest", "SKIP", "no ripe plant found (#23 needs a grown plot)")
-        return
+        plot = grow_plot()
+        if not plot:
+            P.rec("harvest", "SKIP", "no ripe plant and no diggable dirt within 6 tiles")
+            return
+        t0, last = time.time(), None
+        while time.time() - t0 < 360 and not ripe:
+            time.sleep(10)
+            pl = _plot_at(P.st(), plot[0], plot[1]) or {}
+            if pl.get("state") != last:
+                last = pl.get("state")
+                print(f"      {time.time() - t0:.0f} s: {pl}", flush=True)
+            if (pl.get("water") or 0) < 30:
+                P.do([{"op": "water_crop", "x": plot[0], "y": plot[1], "z": plot[2]}], timeout=60, tries=1)
+            ripe = ripe_of(P.st())
+        if not ripe:
+            P.rec("harvest", "SKIP", f"the plot never ripened in 6 min (run with --farming-speed 100?): "
+                                     f"{_plot_at(P.st(), plot[0], plot[1])}")
+            return
     s = P.st()
     p = min(ripe, key=lambda p: dist(s, p))
     n0 = inv_total(s)

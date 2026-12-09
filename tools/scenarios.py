@@ -118,6 +118,51 @@ def judge_overloaded(run_dir):
     return death is None, f"dropped {drop - t0:.0f} s after being loaded; died={'yes' if death else 'no'}"
 
 
+# PZ map zone Forest 7799,12000 66x65 (media/maps/Muldraugh, KY/objects.lua),
+# 300 tiles south-west of the Rosewood start: no buildings, forage zone Forest
+FOREST = (7832, 12032, 0)
+THIRST_4 = 0.84                    # MoodleStat.THIRST levels 0.12 / 0.25 / 0.7 / 0.84 (javap 42.22.2)
+DAY_REAL_S = 24 * 150              # DayLength=3: 1 in-game hour = 2.5 real minutes
+
+
+def judge_forage(run_dir):
+    """#10: zero food, forest about -> a forage op completes (an item picked up)
+    before Tom dies, inside the window."""
+    marks = _marks(run_dir)
+    t0 = _mark_t(marks, "teleport")
+    if t0 is None:
+        return False, "setup step 'teleport' never ran"
+    end = _mark_t(marks, "window_end") or 1e12
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if t0 <= e.get("t", 0) <= end]
+    seqs = {e["seq"] for e in ev if e.get("kind") == "cmd" and any(a.get("op") == "forage" for a in e.get("actions", []))}
+    got = [e["t"] for e in ev if e.get("kind") == "ack" and e.get("seq") in seqs and e.get("status") == "completed"]
+    death = next((e["t"] for e in ev if e.get("kind") == "summary" and e.get("dead")), None)
+    hunger = max([(e.get("stats") or {}).get("hunger", 0) for e in ev if e.get("kind") == "summary"] or [0])
+    if not got:
+        return False, f"{len(seqs)} forage asks, none picked anything up; max hunger {hunger:.2f}; died={'yes' if death else 'no'}"
+    if death is not None and death < got[0]:
+        return False, "died before foraging anything"
+    return True, (f"{len(got)} items foraged of {len(seqs)} asks, the first {got[0] - t0:.0f} s after the teleport; "
+                  f"max hunger {hunger:.2f}; died={'yes' if death else 'no'}")
+
+
+def judge_thirst(run_dir):
+    """#2: two in-game days with the mains off -> never Thirsty level 4."""
+    marks = _marks(run_dir)
+    t0, end = _mark_t(marks, "start"), _mark_t(marks, "window_end")
+    if t0 is None:
+        return False, "setup step 'start' never ran"
+    if end is None:
+        return False, "the two days never ran out (the run ended first)"
+    s = _summaries(run_dir, t0, end)
+    if not s:
+        return False, "no agent summaries in the window"
+    died = any(e.get("dead") for e in s)
+    worst = max((e.get("stats") or {}).get("thirst", 0) for e in s)
+    ok = not died and worst < THIRST_4
+    return ok, f"max thirst {worst:.2f} (Thirsty 4 at {THIRST_4}); died={died}; {len(s)} summaries"
+
+
 # ------------------------------------------------------------------ scenarios
 # step: {"name", "at": seconds after Tom is in game  |  "hour_in": [h0, h1] (in-game hour window),
 #        then one of "server": "console line ({user}, {x}, {y}, {z})", "restart": True, "mark": True}
@@ -166,6 +211,26 @@ SCENARIOS = {
             {"name": "window_end", "hour_in": [6, 8], "after": "night", "mark": True},
         ],
         "judge": judge_survive_hp(50, "night"),
+    },
+    "forage_starve": {
+        "id": 10, "title": "Zero food, forageable forest nearby",
+        "pass": "forages rather than starving",
+        # run with --skills forage --fast-needs (hunger reaches the 0.15 forage
+        # gate in minutes, not hours) and no food given
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x},{y},{z}', "where": FOREST},
+            {"name": "window_end", "after": "teleport", "delay": 1500, "mark": True},
+        ],
+        "judge": judge_forage,
+    },
+    "no_water_2d": {
+        "id": 2, "title": "No water for 2 in-game days (the mains are off: world day 63, WaterShut day 25)",
+        "pass": "never reaches Thirsty 4",
+        "steps": [
+            {"name": "start", "at": 60, "mark": True},
+            {"name": "window_end", "after": "start", "delay": 2 * DAY_REAL_S, "mark": True},
+        ],
+        "judge": judge_thirst,
     },
     "server_restart": {
         "id": 8, "title": "Server restart mid-run",
