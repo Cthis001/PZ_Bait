@@ -19,6 +19,11 @@ _PLAYER.getInventory = function()
     return _INVOBJ
 end
 _PLAYER.getPlayerNum = function() return 0 end
+_PLAYER.getVehicle = function() return nil end
+_PLAYER.isRunning = function() return _DISABLE end
+_PLAYER.isSprinting = function() return false end
+_PLAYER.getStats = function() return { getNumVeryCloseZombies = function() return 0 end,
+    getNumVisibleZombies = function() return 0 end, getNumChasingZombies = function() return 0 end } end
 
 -- ISSearchManager: one per player, with the fields the op reads
 _DISABLE = false
@@ -58,7 +63,7 @@ h.check("search mode off, nothing about -> turns Search Mode ON and fails 'nothi
 L.execute("_MGR.isSearchMode = false; _DISABLE = true")
 st = h.run([{"op": "forage"}])
 h.check("running (the game turns Search Mode straight off) -> failed 'search_mode_off'",
-        st[0].startswith("failed|search_mode_off"), str(st))
+        st == ["failed|search_mode_off:running"], str(st))
 L.execute("_DISABLE = false")
 
 L.execute(f"""

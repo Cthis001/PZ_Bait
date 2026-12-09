@@ -34,11 +34,12 @@ def _dist(ctx, o):
 
 
 # ------------------------------------------------------------------ forage
-FORAGE_TRIES = 8         # forage asks; between "nothing_spotted" ones Tom moves on
+FORAGE_TRIES = 12        # forage asks; between "nothing_spotted" ones Tom moves on
 FORAGE_TAKE = 3          # pick-ups per run
-FORAGE_STEP = 5          # tiles a step: inside the search radius (3-10), so the
-                         # ground just walked past stays in it a while
-FORAGE_DWELL = 3         # s standing: an icon is spotted after a moment in range
+FORAGE_STEP = 3          # tiles a step. Live (Rosewood, level 0): icons within
+                         # 4-6 tiles were never spotted; the view distance was 3
+FORAGE_DWELL = 4         # s standing: the spot timer needs 2.5 s in view at level 0
+                         # (300 + (11 - level) x 200 ms, ISBaseIcon:updateSpotTimerMax)
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 
@@ -95,7 +96,7 @@ def pot_item(ctx):
 
 
 def campfire(ctx):
-    fires = [c for c in _vis(ctx).get("containers", []) if c.get("type") == "campfire"]
+    fires = _vis(ctx).get("campfires") or [c for c in _vis(ctx).get("containers", []) if c.get("type") == "campfire"]
     return min(fires, key=lambda c: _dist(ctx, c)) if fires else None
 
 

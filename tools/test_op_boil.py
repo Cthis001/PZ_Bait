@@ -19,7 +19,10 @@ _PLAYER.getInventory = function()
     if not _INVOBJ then _INVOBJ = inv0() end
     return _INVOBJ
 end
--- a fluid item: litres of tainted / clean water, cookable or not
+ItemTag = ItemTag or {}
+ItemTag.COOKABLE = "COOKABLE"
+-- a fluid item: litres of tainted / clean water; cookable true (tag and
+-- IsCookable), "tag" (the base:cookable tag only, as Base.WaterDish), false
 function _fluid(ft, tainted, clean, cookable)
     local it = _item(ft, 1.0)
     it._t, it._w, it._heat = tainted, clean or 0, 0
@@ -29,7 +32,8 @@ function _fluid(ft, tainted, clean, cookable)
             if f == Fluid.TaintedWater then return self._t end
             if f == Fluid.Water then return self._w end
             return 0 end } end
-    it.isCookable = function() return cookable end
+    it.isCookable = function() return cookable == true end         -- IsCookable (not what Java tests)
+    it.hasTag = function(_, t) return t == ItemTag.COOKABLE and cookable ~= false end
     it.getItemHeat = function(self) return self._heat end
     it.getContainer = function(self) return self._cont or _INVOBJ end
     return it
@@ -59,15 +63,19 @@ function _container(name)
     return c
 end
 _FIRES = {}
+_FIRELIST = {}
 function _campfire(x, y, lit, fuel)
     local c = _container("fire" .. x)
     local iso = { getContainer = function() return c end }
-    local cf = { isLit = lit, fuelAmt = fuel, getIsoObject = function() return iso end,
+    local cf = { x = x, y = y, z = 0, isLit = lit, fuelAmt = fuel, getIsoObject = function() return iso end,
                  getSquare = function() return _sq(x, y, 0) end, _c = c }
     _FIRES[_sq(x, y, 0)] = cf
+    table.insert(_FIRELIST, cf)
     return cf
 end
-CCampfireSystem = { instance = { getLuaObjectOnSquare = function(self, sq) return _FIRES[sq] end } }
+CCampfireSystem = { instance = { getLuaObjectOnSquare = function(self, sq) return _FIRES[sq] end,
+    getLuaObjectCount = function(self) return #_FIRELIST end,
+    getLuaObjectByIndex = function(self, i) return _FIRELIST[i] end } }
 ISAddFuelAction, ISLightFromLiterature, ISLightFromPetrol, ISLightFromKindle =
     { Type = "ISAddFuelAction" }, { Type = "ISLightFromLiterature" }, { Type = "ISLightFromPetrol" }, { Type = "ISLightFromKindle" }
 _FUEL = { starters = {}, fuelList = {}, tinder = {}, itemCount = {} }
@@ -133,6 +141,11 @@ L.execute("_BOTTLE = _fluid('Base.WaterBottle', 0.8, 0, false); _INV = { _BOTTLE
 st = h.run([{"op": "boil", "x": FX, "y": FY}])
 h.check("only a PLASTIC bottle of tainted water (not cookable) -> failed 'nothing_to_boil'",
         st[0].startswith("failed|nothing_to_boil"), str(st))
+L.execute("_DISH = _fluid('Base.WaterDish', 0.2, 0, 'tag'); _INV = { _BOTTLE, _DISH }; _CF.isLit = false")
+st = h.run([{"op": "boil", "x": FX, "y": FY}])
+h.check("a pet water dish (base:cookable tag, no IsCookable) is boilable, as Java's update() tests the tag -> 'fire_not_lit'",
+        st == ["failed|fire_not_lit"], str(st))
+L.execute("_INV = { _BOTTLE }")
 L.execute("_POT = _fluid('Base.Pot', 1.5, 0, true); table.insert(_INV, _POT); _CF.isLit = false")
 st = h.run([{"op": "boil", "x": FX, "y": FY}])
 h.check("a pot of tainted water, the fire out -> failed 'fire_not_lit'", st == ["failed|fire_not_lit"], str(st))
@@ -175,5 +188,9 @@ else:
             pot.get("tainted") == 1.0 and pot.get("pot") is True
             and inv.get("Base.WaterBottle", {}).get("tainted") == 0.8 and not inv["Base.WaterBottle"].get("pot"),
             str((pot, inv.get("Base.WaterBottle"))))
+
+    fires = doc.get("vision", {}).get("campfires")
+    h.check("vision.campfires lists the campfire with lit and fuel (from the campfire system)",
+            isinstance(fires, list) and any(f["x"] == FX and f["y"] == FY and f["lit"] is True for f in fires), str(fires))
 
 h.done("boil op")

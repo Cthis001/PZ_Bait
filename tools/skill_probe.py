@@ -49,34 +49,58 @@ def inv_total(s):
     return sum(i["n"] for i in s.get("inventory", []))
 
 
+def explore(found, steps=14, what="it"):
+    """Walk a widening square spiral (6, 6, 12, 12 ... tiles) until found(state)
+    is truthy; returns that value or None. The start square rarely has a car or
+    a tainted source in view (vision is about 10 tiles)."""
+    for i in range(steps):
+        s = P.st()
+        v = found(s)
+        if v:
+            return v
+        k = 6 * (1 + i // 2)
+        dx, dy = [(k, 0), (0, k), (-k, 0), (0, -k)][i % 4]
+        x, y, z = me()
+        print(f"      no {what} in view; walking to {x + dx},{y + dy}", flush=True)
+        P.do([{"op": "walk_to", "x": x + dx, "y": y + dy, "z": z}], timeout=60)
+        time.sleep(2)
+    return found(P.st()) or None
+
+
 def probe_forage():
     x, y, z = me()
     n0 = inv_total(P.st())
-    for i in range(10):
+    for i in range(30):
         a, why = P.status(P.do([{"op": "forage"}], timeout=40))
         if a == "completed":
             s1 = P.wait_until(lambda s: inv_total(s) > n0, 10)
             P.rec("forage", "PASS" if s1 else "FAIL", f"completed; items {n0} -> {inv_total(P.st())} (try {i + 1})")
             return
+        if why.startswith("search_mode_off") and i < 3:
+            print(f"      {why}; waiting", flush=True)   # e.g. a zombie very close: the game refuses for now
+            time.sleep(8)
+            continue
         if why != "nothing_spotted":
             P.rec("forage", "FAIL", f"{a} {why}")
             return
-        time.sleep(4)                                  # stand: icons are spotted after a moment in range
-        dx, dy = [(5, 0), (0, 5), (-5, 0), (0, -5)][i % 4]
+        k = 3 * (1 + i // 2)                           # a widening square spiral: 3, 3, 6, 6, 9, 9 ...
+        dx, dy = [(k, 0), (0, k), (-k, 0), (0, -k)][i % 4]
         x, y, z = me()
         P.do([{"op": "walk_to", "x": x + dx, "y": y + dy, "z": z}], timeout=30)
-    P.rec("forage", "SKIP", "nothing spotted in 10 tries (zone or season may offer nothing)")
+        time.sleep(4)                                  # stand: the spot timer needs 2.5 s in view at level 0
+    P.rec("forage", "SKIP", "nothing spotted in 30 tries (zone or season may offer nothing)")
 
 
 def _campfire_near(s, x, y):
-    return any(c.get("type") == "campfire" and c["x"] == x and c["y"] == y for c in s["vision"]["containers"])
+    return any(c["x"] == x and c["y"] == y for c in s["vision"].get("campfires", []))
 
 
 def build_campfire():
     if not P.give("Base.Stone2", 3):
         return None, "additem Base.Stone2 never arrived"
     x, y, z = me()
-    for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+    # the world persists between runs: earlier campfires take the near spots
+    for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (3, 1), (-3, 1), (1, 3), (1, -3), (4, -2), (-4, 2)):
         a, why = P.status(P.do([{"op": "build", "recipe": "Campfire", "x": x + dx, "y": y + dy, "z": z}], timeout=60))
         if a == "completed":
             s1 = P.wait_until(lambda s: _campfire_near(s, x + dx, y + dy), 10)
@@ -92,8 +116,14 @@ def probe_build():
 
 
 def probe_boil():
-    fire, detail = build_campfire()
-    P.rec("build", "PASS" if fire else "FAIL", f"Campfire: {detail}")
+    s = P.st()
+    old = sorted(s["vision"].get("campfires", []), key=lambda c: dist(s, c))
+    if old:                                            # one left by an earlier run: use it
+        fire = (old[0]["x"], old[0]["y"], old[0]["z"])
+        P.rec("build", "SKIP", f"a campfire is already at {fire} (lit {old[0]['lit']}, fuel {old[0]['fuel']})")
+    else:
+        fire, detail = build_campfire()
+        P.rec("build", "PASS" if fire else "FAIL", f"Campfire: {detail}")
     if not fire:
         P.rec("boil", "SKIP", "no campfire")
         return
@@ -102,18 +132,27 @@ def probe_boil():
     if not all(P.give(it) for it in ("Base.Pot", "Base.Lighter", "Base.Newspaper", "Base.Plank")):
         P.rec("boil", "SKIP", "setup items never arrived")
         return
-    s = P.st()
-    src = sorted((w for w in s["vision"].get("water", []) if w.get("tainted") and (w.get("litres") or 0) > 0),
-                 key=lambda w: dist(s, w))
-    if not src:
-        P.rec("boil", "SKIP", "no tainted water source in view")
-        return
-    w = src[0]
-    a, why = P.status(P.do([{"op": "fill_water", "x": w["x"], "y": w["y"], "z": w["z"], "item": "Base.Pot",
-                              "allow_tainted": True}], timeout=60))
-    pot = lambda s: next((i for i in s.get("inventory", []) if i["id"] == "Base.Pot"), {})
+    def tainted(s):
+        src = sorted((w for w in s["vision"].get("water", []) if w.get("tainted") and (w.get("litres") or 0) > 0),
+                     key=lambda w: dist(s, w))
+        return src[0] if src else None
+    w = explore(tainted, steps=6, what="tainted water")
+    vessel = "Base.Pot"
+    if w:
+        a, why = P.status(P.do([{"op": "fill_water", "x": w["x"], "y": w["y"], "z": w["z"], "item": "Base.Pot",
+                                  "allow_tainted": True}], timeout=60))
+        print(f"      fill the pot at {w['x']},{w['y']}: {a} {why}", flush=True)
+    else:
+        # no tainted source near (mains still on): a pet water dish spawns with
+        # 5-95% of 0.3 L TaintedWater and is cookable (item WaterDish, 42.22.2)
+        vessel = "Base.WaterDish"
+        if not P.give(vessel):
+            P.rec("boil", "SKIP", "no tainted source and additem Base.WaterDish never arrived")
+            return
+        print("      no tainted source near: boiling a Base.WaterDish of tainted water instead", flush=True)
+    pot = lambda s: next((i for i in s.get("inventory", []) if i["id"] == vessel and i.get("tainted")), None)         or next((i for i in s.get("inventory", []) if i["id"] == vessel), {})
     if not pot(P.st()).get("tainted"):
-        P.rec("boil", "SKIP", f"pot not filled with tainted water: {a} {why}")
+        P.rec("boil", "SKIP", f"{vessel} holds no tainted water: {pot(P.st())}")
         return
     a, why = P.status(P.do([dict(op="fire", act="fuel", **where)], timeout=60))
     P.rec("fire:fuel", "PASS" if a == "completed" else "FAIL", f"{a} {why}")
@@ -145,8 +184,12 @@ def probe_dismantle():
     s = P.st()
     cands = sorted((c for c in s["vision"]["containers"] if c.get("type") not in ("corpse", "campfire")),
                    key=lambda c: (c.get("n", 0) > 0, dist(s, c)))
-    for c in cands[:6]:
+    for c in cands[:8]:
         a, why = P.status(P.do([{"op": "dismantle", "x": c["x"], "y": c["y"], "z": c["z"]}], timeout=90))
+        if why == "container_not_empty" and c.get("n", 0) <= 12:
+            ta, tw = P.status(P.do([{"op": "take_items", "x": c["x"], "y": c["y"], "z": c["z"]}], timeout=90))
+            print(f"      {c.get('type')} at {c['x']},{c['y']}: emptied first: {ta} {tw}", flush=True)
+            a, why = P.status(P.do([{"op": "dismantle", "x": c["x"], "y": c["y"], "z": c["z"]}], timeout=90))
         if a == "completed":
             gone = P.wait_until(lambda s: not any((k["x"], k["y"], k.get("type")) == (c["x"], c["y"], c.get("type"))
                                                   for k in s["vision"]["containers"]), 10)
@@ -157,15 +200,18 @@ def probe_dismantle():
 
 
 def probe_mechanic():
-    P.give("Base.Screwdriver")
-    P.give("Base.Wrench")
-    s = P.st()
-    cars = sorted(s["vision"].get("vehicles", []), key=lambda v: dist(s, v))
-    if not cars:
-        P.rec("mechanic", "SKIP", "no car within 10 tiles")
+    for it in ("Base.Screwdriver", "Base.Wrench", "Base.Jack", "Base.LugWrench"):
+        P.give(it)
+    def a_car(s):
+        cars = sorted(s["vision"].get("vehicles", []), key=lambda v: dist(s, v))
+        return cars[0] if cars else None
+    car = explore(a_car, what="car")
+    if not car:
+        P.rec("mechanic", "SKIP", "no car found")
         return
-    car = cars[0]
-    for part in [p["id"] for p in car["parts"] if p["on"]][:6]:
+    fitted = [p["id"] for p in car["parts"] if p["on"]]
+    prefer = ("Battery", "TireFrontLeft", "TireFrontRight", "TireRearLeft", "TireRearRight", "Radio", "GasTank", "Muffler")
+    for part in ([p for p in prefer if p in fitted] + [p for p in fitted if p not in prefer])[:10]:
         a, why = P.status(P.do([{"op": "mechanic", "x": int(car["x"]), "y": int(car["y"]), "z": car["z"],
                                   "part": part, "act": "uninstall"}], timeout=120))
         if a == "completed":
@@ -182,11 +228,12 @@ def probe_mechanic():
 
 
 def probe_harvest():
-    s = P.st()
-    ripe = [p for p in s["vision"].get("plants", []) if p.get("harvest")]
+    ripe_of = lambda s: [p for p in s["vision"].get("plants", []) if p.get("harvest")] or None
+    ripe = explore(ripe_of, steps=8, what="ripe plant")
     if not ripe:
-        P.rec("harvest", "SKIP", "no ripe plant in view (#23 needs a grown plot)")
+        P.rec("harvest", "SKIP", "no ripe plant found (#23 needs a grown plot)")
         return
+    s = P.st()
     p = min(ripe, key=lambda p: dist(s, p))
     n0 = inv_total(s)
     a, why = P.status(P.do([{"op": "harvest", "x": p["x"], "y": p["y"], "z": p["z"]}], timeout=60))
@@ -203,6 +250,7 @@ def main():
     if not s:
         P.rec("setup", "FAIL", "no fresh state.json")
         return
+    time.sleep(20)                                     # --start-at teleports ~5 s in, then clears zombies
     if not P.alive_and_calm():
         P.rec("setup", "FAIL", "Tom never alive and calm in 120 s")
         return

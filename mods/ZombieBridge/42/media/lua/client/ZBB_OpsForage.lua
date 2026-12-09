@@ -65,12 +65,55 @@ function F.spotted(p, m, r)
     return out
 end
 
+--- Why the game would not turn Search Mode on: the checks of
+--- ISSearchManager:checkShouldDisable / doDisableCheck, named one by one.
+function F.whyOff(p, m)
+    if getCore and getCore():isTutorial() then return "tutorial" end
+    if p:getVehicle() then return "in_vehicle" end
+    local st = p:getStats()
+    if st and st:getNumVeryCloseZombies() > 0 then return "zombie_very_close" end
+    if st and st:getNumVisibleZombies() >= 3 and st:getNumChasingZombies() >= 3 then return "chased_by_3" end
+    if p:isRunning() or p:isSprinting() then return "running" end
+    if m.searchMode and m.searchMode.isOverrideSearchManager and m.searchMode:isOverrideSearchManager(m.player) then
+        return "overridden"
+    end
+    if isClient() and SafeHouse and m.square and not SafeHouse.isSafehouseAllowLoot(m.square, p) then
+        return "safehouse"
+    end
+    return "unknown"
+end
+
+--- One console line on why nothing is spotted (live probes read console.txt).
+function F.diag(p, m)
+    pcall(function()
+        local all, fi, seen, near = 0, 0, 0, 999
+        for _, icon in pairs(m.forageIcons or {}) do
+            all = all + 1
+            if icon.doForage then
+                fi = fi + 1
+                if icon:getIsSeen() then seen = seen + 1 end
+                local d = math.sqrt((icon.xCoord - p:getX()) ^ 2 + (icon.yCoord - p:getY()) ^ 2)
+                if d < near then near = d end
+            end
+        end
+        print(string.format("ZBB forage: zone %s icons %d forage %d seen %d nearest %.1f queue %s active r %s at %d,%d",
+            tostring(m.currentZoneName), all, fi, seen, near, tostring(m.iconQueue), tostring(m.activeIconRadius),
+            math.floor(p:getX()), math.floor(p:getY())))
+    end)
+end
+
 IMPL.forage = function(p, a)
     local m = F.searchOn(p)
     if not m then return nil, "failed", "no_search_manager" end
-    if not m.isSearchMode then return nil, "failed", "search_mode_off (running, in a vehicle or busy)" end
+    if not m.isSearchMode then
+        local ok, why = pcall(F.whyOff, p, m)
+        return nil, "failed", "search_mode_off:" .. (ok and why or "unknown")
+    end
     local found = F.spotted(p, m, a.radius or F.RADIUS)
-    if #found == 0 then return nil, "failed", "nothing_spotted" end
+    if #found == 0 then
+        F.diag(p, m)
+        return nil, "failed", "nothing_spotted"
+    end
     local icon = found[1].icon
     local sq = getCell():getGridSquare(icon.xCoord, icon.yCoord, icon.zCoord)
     if not sq then return nil, "failed", "square_not_loaded" end

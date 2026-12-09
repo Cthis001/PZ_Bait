@@ -55,10 +55,12 @@ function W.taintedIn(it)
     return t or 0
 end
 
---- Can this item boil water? A fluid container that is cookable (the Java rule).
+--- Can this item boil water? A fluid container with the base:cookable TAG:
+-- InventoryItem.update() tests hasTag(ItemTag.COOKABLE) (javap, 42.22.2), not
+-- isCookable(). Live: a pet water dish (tag only) was refused by isCookable().
 function W.boils(it)
     if not (it.getFluidContainer and it:getFluidContainer()) then return false end
-    local ok, c = pcall(function() return it:isCookable() end)
+    local ok, c = pcall(function() return it:hasTag(ItemTag.COOKABLE) end)
     return ok and c == true
 end
 
@@ -173,3 +175,26 @@ IMPL.boil = function(p, a)
     return { queued = q, primary = "ISInventoryTransferAction",
              verify = function() return inFire:getContainer() == inv end }
 end
+
+--- vision.campfires: the campfires within W.VISION_R tiles, from the campfire
+-- system itself (a campfire's container can fall past the 20-container cap of
+-- vision.containers). [{x, y, z, lit, fuel}]
+W.VISION_R = 15
+function W.vision(p, sq)
+    local sys = CCampfireSystem and CCampfireSystem.instance
+    local out = {}
+    local n = sys and sys:getLuaObjectCount() or 0
+    for i = 1, (n or 0) do
+        local cf = sys:getLuaObjectByIndex(i)
+        if cf and cf.x and cf.z == sq:getZ()
+            and math.abs(cf.x - sq:getX()) <= W.VISION_R and math.abs(cf.y - sq:getY()) <= W.VISION_R then
+            table.insert(out, string.format('{"x":%d,"y":%d,"z":%d,"lit":%s,"fuel":%.1f}',
+                cf.x, cf.y, cf.z, cf.isLit and "true" or "false", tonumber(cf.fuelAmt) or 0))
+        end
+    end
+    return "[" .. table.concat(out, ",") .. "]"
+end
+
+ZBB.State = ZBB.State or {}
+ZBB.State.EXTRA_VISION = ZBB.State.EXTRA_VISION or {}
+ZBB.State.EXTRA_VISION.campfires = W.vision

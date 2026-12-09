@@ -77,6 +77,34 @@ function M.installable(p, part, want)
     return nil
 end
 
+--- Which of Vehicles.UninstallTest.Default's / InstallTest's checks fails,
+-- named (server/Vehicles/Vehicles.lua:932, 42.22.2). Seats and most body
+-- parts need the "Basic Mechanics" recipe (the auto manual); a battery only a
+-- screwdriver; a tyre a jack and a lug wrench.
+function M.whyNot(p, v, part, which)
+    local ok, why = pcall(function()
+        local kv = part:getTable(which)
+        if not kv then return "no_" .. which .. "_table" end
+        if not VehicleUtils then return "unknown" end
+        if kv.professions and not VehicleUtils.testProfession(p, kv.professions) then return "needs_profession" end
+        if kv.recipes and not VehicleUtils.testRecipes(p, kv.recipes) then return "needs_recipe:" .. tostring(kv.recipes) end
+        if kv.traits and not VehicleUtils.testTraits(p, kv.traits) then return "needs_trait" end
+        local typeToItem, tagToItem = VehicleUtils.getItems(p:getPlayerNum())
+        if kv.items and not VehicleUtils.testItems(p, kv.items, typeToItem, tagToItem) then return "missing_tools" end
+        if which == "uninstall" and kv.requireEmpty and part:getItemContainer() and not part:getItemContainer():isEmpty() then
+            return "part_not_empty"
+        end
+        if which == "uninstall" and kv.requireUninstalled then
+            local other = v:getPartById(kv.requireUninstalled)
+            if other and other:getInventoryItem() then return "remove_first:" .. kv.requireUninstalled end
+        end
+        if VehicleUtils.RequiredKeyNotFound and VehicleUtils.RequiredKeyNotFound(part, p) then return "locked_needs_key" end
+        if v:isEngineStarted() or v:isEngineRunning() then return "engine_running" end
+        return "unknown"
+    end)
+    return ok and why or "unknown"
+end
+
 IMPL.mechanic = function(p, a)
     local v = M.vehicleAt(a.x, a.y, a.z or 0)
     if not v then return nil, "failed", "no_vehicle_there" end
@@ -87,7 +115,7 @@ IMPL.mechanic = function(p, a)
         if not part:getInventoryItem() then return nil, "completed", "already_removed" end
         if not part:getTable("uninstall") then return nil, "failed", "not_removable" end
         if not v:canUninstallPart(p, part) then
-            return nil, "failed", "cannot_uninstall (tools, skill or the auto manual)"
+            return nil, "failed", "cannot_uninstall:" .. M.whyNot(p, v, part, "uninstall")
         end
         q = ZBB.Cmd.newActionsFrom(p, function() ISVehiclePartMenu.onUninstallPart(p, part) end)
         if #q == 0 then return nil, "failed", "unreachable" end
@@ -99,7 +127,7 @@ IMPL.mechanic = function(p, a)
     local item = M.installable(p, part, a.item)
     if not item then return nil, "failed", "no_part_item_carried" end
     if not v:canInstallPart(p, part) then
-        return nil, "failed", "cannot_install (tools, skill or the auto manual)"
+        return nil, "failed", "cannot_install:" .. M.whyNot(p, v, part, "install")
     end
     q = ZBB.Cmd.newActionsFrom(p, function() ISVehiclePartMenu.onInstallPart(p, part, item) end)
     if #q == 0 then return nil, "failed", "unreachable" end

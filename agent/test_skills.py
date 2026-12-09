@@ -27,7 +27,7 @@ def state(**kw):
     st = {"self": {"x": 100.5, "y": 200.5, "z": 0, "health": 100, "stats": {}},
           "inventory": [], "vision": {"zombies": [], "containers": [], "water": [], "plants": [], "vehicles": []}}
     for k, v in kw.items():
-        if k in ("zombies", "containers", "water", "plants", "vehicles"):
+        if k in ("zombies", "containers", "water", "plants", "vehicles", "campfires"):
             st["vision"][k] = v
         else:
             st[k] = v
@@ -112,6 +112,11 @@ check("pot of tainted water, an unlit empty campfire in view -> light (no fuel),
       res is True and ops(sent) == ["fire:light", "fire:fuel", "fire:light", "boil", "idle", "boil", "idle", "boil", "idle", "boil"],
       str(ops(sent)))
 check("...every fire / boil goes to the campfire's square", all((a["x"], a["y"]) == (103, 200) for a in sent if a["op"] in ("fire", "boil")))
+res, sent = drive(S.boil_water, state(inventory=[POT_T], campfires=[{"x": 104, "y": 201, "z": 0, "lit": False, "fuel": 0}]),
+                  lambda a, c: ("completed", None))
+check("a campfire in vision.campfires (none in containers) -> fire and boil go to its square",
+      any(a["op"] == "boil" for a in sent) and all((a["x"], a["y"]) == (104, 201) for a in sent if a["op"] in ("fire", "boil")),
+      str(sent))
 res, sent = drive(S.boil_water, state(inventory=[POT_E], containers=[FIRE],
                                       water=[{"x": 99, "y": 205, "z": 0, "litres": 50, "tainted": True}]),
                   lambda a, c: ("completed", None))
