@@ -168,6 +168,25 @@ check("...thirst 0.85 (Thirsty 4) -> FAIL", not SC.judge_thirst(d)[0])
 write(d, "scenario.jsonl", [{"t": T, "step": "start"}])
 check("...the run ended before the two days -> FAIL, said so", "never ran out" in SC.judge_thirst(d)[1])
 
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}])
+B6 = lambda srch: {"id": "77", "rooms": 6, "containers": 10, "searched": srch}
+lh = lambda t, b, indoors, hour, carry: {"t": t, "kind": "summary", "hp": 100, "dead": False, "building": b,
+                                         "indoors": indoors, "hour": hour, "carry": carry}
+c0, c1 = {"food": 0, "water": 0, "weapon": False}, {"food": 2, "water": 0, "weapon": True}
+write(d, "agent.jsonl", [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6(1), True, 10.05, c0),
+                         lh(T + 60, B6(9), True, 10.10, c1), lh(T + 70, None, False, 10.15, c1)])
+ok, why = SC.judge_loot_house(d)
+check("loot_house judge: 9/10 searched, food + weapon taken, out 6 in-game min after going in -> PASS", ok, why)
+write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(7), True, 10.1, c1), lh(T + 70, None, False, 10.15, c1)])
+check("...7/10 searched -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
+write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(9), True, 10.1, c1), lh(T + 70, None, False, 10.25, c1)])
+check("...out after 15 in-game min -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
+write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(9), True, 10.1, c0), lh(T + 70, None, False, 10.12, c0)])
+check("...took nothing -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
+write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(10), True, 10.1, c1)])
+check("...never came out -> FAIL, said so", "never came out" in SC.judge_loot_house(d)[1])
+
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()
 write(d, "scenario.jsonl", [{"t": T, "step": "load"}])

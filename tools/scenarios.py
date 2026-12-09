@@ -163,6 +163,47 @@ def judge_thirst(run_dir):
     return ok, f"max thirst {worst:.2f} (Thirsty 4 at {THIRST_4}); died={died}; {len(s)} summaries"
 
 
+# 6-ROOM TEST HOUSE (#26, user 2026-12-09: "check out the house at
+# 10809x10035"). Rooms and containers are read live from vision.building
+# (ZBB_Building.lua) and logged in every agent summary; the judge takes them
+# from there, so the record below is what the first trials measured.
+HOUSE = (10809, 10035, 0)
+LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 in-game min
+
+
+def judge_loot_house(run_dir):
+    """#9 / PLAN 3.3, one trial: in the house, searches >= 80 % of its
+    containers, takes food, water or a weapon, comes out within 8 in-game
+    minutes of going in, no death."""
+    marks = _marks(run_dir)
+    t0 = _mark_t(marks, "teleport")
+    if t0 is None:
+        return False, "setup step 'teleport' never ran"
+    s = _summaries(run_dir, t0)
+    inside = [e for e in s if isinstance(e.get("building"), dict)]
+    if not inside:
+        return False, "never inside a building after the teleport"
+    bid = inside[0]["building"]["id"]
+    home = [e for e in s if isinstance(e.get("building"), dict) and e["building"]["id"] == bid]
+    b = max(home, key=lambda e: e["building"].get("searched", 0))["building"]
+    frac = b["searched"] / b["containers"] if b.get("containers") else 0.0
+    t_in = home[0]["t"]
+    out = next((e for e in s if e["t"] > t_in and e.get("indoors") is False), None)
+    exit_min = None
+    if out is not None and out.get("hour") is not None and home[0].get("hour") is not None:
+        exit_min = ((out["hour"] - home[0]["hour"]) % 24) * 60
+    c0 = (s[0].get("carry") or {}) if s else {}
+    c1 = ((out or s[-1]).get("carry") or {})
+    took = [k for k in ("food", "water") if c1.get(k, 0) > c0.get(k, 0)] + (
+        ["weapon"] if c1.get("weapon") and not c0.get("weapon") else [])
+    died = any(e.get("dead") for e in s)
+    ok = (frac >= LOOT_SEARCHED and bool(took) and exit_min is not None and exit_min <= LOOT_EXIT_MIN and not died)
+    exit_txt = (f"out after {exit_min:.0f} in-game min ({out['t'] - t_in:.0f} s real)" if exit_min is not None
+                else "never came out")
+    return ok, (f"house {bid}: {b.get('rooms')} rooms, searched {b['searched']}/{b['containers']} ({frac:.0%}); "
+                f"took {took or 'nothing'}; {exit_txt}; died={died}")
+
+
 # ------------------------------------------------------------------ scenarios
 # step: {"name", "at": seconds after Tom is in game  |  "hour_in": [h0, h1] (in-game hour window),
 #        then one of "server": "console line ({user}, {x}, {y}, {z})", "restart": True, "mark": True}
@@ -231,6 +272,17 @@ SCENARIOS = {
             {"name": "window_end", "after": "start", "delay": 2 * DAY_REAL_S, "mark": True},
         ],
         "judge": judge_thirst,
+    },
+    "loot_house": {
+        "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
+        "pass": ">= 80 % of containers searched, food/water/weapon taken, out in 8 in-game min, no death",
+        # run 10 sessions, nothing given: python tools/run_session.py --minutes 6 --sessions 10 --fresh
+        #   --bridge --reflex --clear-zombies 60 --scenario loot_house --during agent/runtime.py
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x},{y},{z}', "where": HOUSE},
+            {"name": "window_end", "after": "teleport", "delay": 330, "mark": True},
+        ],
+        "judge": judge_loot_house,
     },
     "server_restart": {
         "id": 8, "title": "Server restart mid-run",
@@ -350,7 +402,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--judge", nargs=2, metavar=("RUN_DIR", "SCENARIO"))
+    ap.add_argument("--trials", nargs="+", metavar="ARG",
+                    help="SCENARIO RUN_DIR...: re-judge each trial and count the passes (#28: the 10-trial summary)")
     a = ap.parse_args(argv)
+    if a.trials:
+        name, dirs = a.trials[0], a.trials[1:]
+        passed = 0
+        for d in dirs:
+            r = ScenarioDriver(name, d, "-").judge()
+            passed += bool(r["passed"])
+            print(("PASS " if r["passed"] else "FAIL ") + f"{os.path.basename(os.path.normpath(d))}: {r['detail']}")
+        print(f"{passed} of {len(dirs)} trials passed ({SCENARIOS[name]['pass']})")
+        return 0 if dirs and passed == len(dirs) else 1
     if a.list or not a.judge:
         for k, s in SCENARIOS.items():
             print(f"#{s['id']:<3} {k:16s} {s['title']}  -- pass: {s['pass']}")

@@ -1,0 +1,75 @@
+-- ===================================================================
+-- ZOMBIE Bridge -- vision.building: the house Tom is in, for the 6-room
+-- loot trial (#9, tools/scenarios.py loot_house). Own file, own test
+-- (tools/test_building.py).
+--
+-- From the game (javap 42.22.2): IsoGridSquare:getBuilding() -> IsoBuilding
+-- :getDef() -> BuildingDef (getID, getX/getY/getX2/getY2, getW/getH,
+-- getRooms -> RoomDef getName/getZ). Containers are counted on the squares
+-- inside a room (sq:getRoom()), every floor that has a room: the yard bins
+-- are not the house's.
+--
+--   vision.building   null outdoors / outside any building, else
+--   {"id", "rooms", "room_names", "x", "y", "w", "h", "containers", "searched"}
+--   (searched = ItemContainer:isExplored(); recounted at most every 5 s)
+-- ===================================================================
+ZBB = ZBB or {}
+ZBB.Building = ZBB.Building or {}
+local B = ZBB.Building
+B.TTL_MS = 5000
+
+local function word(s)
+    return (tostring(s or "?"):gsub("[^%w_ ]", ""))
+end
+
+--- Room names, container count and how many of them are searched.
+function B.scan(def)
+    local rooms = def:getRooms()
+    local names, z0, z1 = {}, 99, -1
+    for i = 0, rooms:size() - 1 do
+        local r = rooms:get(i)
+        table.insert(names, '"' .. word(r:getName()) .. '"')
+        local z = r:getZ()
+        if z < z0 then z0 = z end
+        if z > z1 then z1 = z end
+    end
+    local n, searched = 0, 0
+    local cell = getCell()
+    for z = z0, z1 do
+        for x = def:getX(), def:getX2() - 1 do
+            for y = def:getY(), def:getY2() - 1 do
+                local sq = cell:getGridSquare(x, y, z)
+                if sq and sq:getRoom() then
+                    local objs = sq:getObjects()
+                    for i = 0, objs:size() - 1 do
+                        local c = objs:get(i):getContainer()
+                        if c then
+                            n = n + 1
+                            if c:isExplored() then searched = searched + 1 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return names, n, searched
+end
+
+function B.vision(p, sq)
+    local b = sq and sq:getBuilding()
+    local def = b and b:getDef()
+    if not def then return "null" end
+    local now = getTimestampMs()
+    local id = tostring(def:getID())
+    if not (B.cache and B.cache.id == id and now - B.cache.t < B.TTL_MS) then
+        local names, n, s = B.scan(def)
+        B.cache = { id = id, t = now, json = string.format(
+            '{"id":"%s","rooms":%d,"room_names":[%s],"x":%d,"y":%d,"w":%d,"h":%d,"containers":%d,"searched":%d}',
+            word(id), #names, table.concat(names, ","), def:getX(), def:getY(), def:getW(), def:getH(), n, s) }
+    end
+    return B.cache.json
+end
+
+ZBB.State = ZBB.State or {}
+ZBB.State.EXTRA_VISION = ZBB.State.EXTRA_VISION or {}
+ZBB.State.EXTRA_VISION.building = B.vision
