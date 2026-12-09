@@ -1041,6 +1041,9 @@ def main(argv=None):
                          "pantry walks only to food near known water; taint -- sip, and drink tainted water when thirsty with no clean "
                          "source within 40 (agent/utility.py SIP, TAINT); drinks -- taint, and soda and juice count as water "
                          "(ZBB_Ops waterIn DRINKS)")
+    ap.add_argument("--skills", default="",
+                    help="skill routines to switch on (agent/skills.py; all off by default until a sprint A/B): "
+                         "comma list of forage, boil_water, salvage, mechanic, farm")
     ap.add_argument("--fast-needs", action="store_true",
                     help="#60 A/B only: hunger, thirst and fatigue at the server's Very Fast (x2) for this run")
     ap.add_argument("--dry-run", action="store_true")
@@ -1059,6 +1062,12 @@ def main(argv=None):
     os.environ["ZB_REGRAB"] = args.regrab
     os.environ["ZB_FOOD"] = args.food
     os.environ["ZB_WATER"] = args.water
+    _skills = [s for s in args.skills.split(",") if s]
+    _bad = sorted(set(_skills) - {"forage", "boil_water", "salvage", "mechanic", "farm"})
+    if _bad:
+        ap.error("--skills: unknown " + ",".join(_bad))
+    os.environ["ZB_SKILLS"] = ",".join(_skills)
+    os.environ["ZB_USER"] = args.user              # probes give test items to this account
     if not preflight(args):
         return 2
     if args.dry_run:

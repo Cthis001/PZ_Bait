@@ -153,11 +153,19 @@ user and `createhorde` of at most 3.
 | `attack` | ticker: aim, wait for `isWeaponReady`, `pressedAttack`; walks to an unaware target up to 4 tiles away | PASS: 3 swings (probe run 3 + combat run 2); 3 trials skipped when no zombie came within 3.5 tiles |
 | `shove` | ticker: `setIsAiming(false)` + `setDoShove(true)` + `pressedAttack` | PASS: 5 of 5 trials across 2 combat runs |
 | `stomp` *(new)* | ticker: walk to a downed zombie (`isProne` / `isKnockedDown` / `isOnFloor`) until it's within 1.2 tiles, then shove (unarmed) or attack (armed). Vanilla's `CombatManager.calculateAttackVars` aims at the floor for a prone target by itself, so a shove becomes a stomp and a swing a ground hit. Ends `target_stood_up` if it gets up | stub-tested |
-| `forage` | none yet | **not built**: needs the search-mode icon system (`ISSearchManager`) |
-| `build` | none yet | **not built**: goes through `ISBuildingObject` placement cursors |
+| `forage` *(new)* | `ISSearchManager:toggleSearchMode(true)`, then the nearest spotted forage icon as `ISForageIcon:doForage` does it: walkAdj (keepActions) + `ISForageAction`; `nothing_spotted` while none is | stub-tested (`tools/test_op_forage.py`) |
+| `build` *(new)* | B42 build entity: `ISBuildIsoEntity:new` + `tryBuild` (walk, `ISBuildAction`), e.g. `Campfire` (3 stones) | stub-tested (`tools/test_op_build.py`) |
+| `dismantle` *(new)* | `ISDisassembleMenu.disassemble` (`canScrapObject`, `ISMoveablesAction` scrap); its walk clears the queue, so send it alone | stub-tested (`tools/test_op_build.py`) |
+| `mechanic` *(new)* | `ISVehiclePartMenu.onUninstallPart` / `onInstallPart`, gated by `canUninstallPart` / `canInstallPart`; driving stays out of scope | stub-tested (`tools/test_op_mechanic.py`) |
+| `fire` *(new)* | campfire menu: `ISCampingMenu.onAddFuel` (wood before paper), `onLightFromLiterature` / `Petrol` / `Kindle` | stub-tested (`tools/test_op_boil.py`) |
+| `boil` *(new)* | a cookable pot of tainted water into a lit fire's container (`ISInventoryTransferAction`); Java's `InventoryItem.update` swaps TaintedWater for Water past item heat 1.6; asked again: `still_tainted`, then takes it back | stub-tested (`tools/test_op_boil.py`) |
 
-That's 30 ops: the 29 from the trimmed PLAN list plus `till`. 28 are built, and 26 are proven
-live.
+The skill routines (forage, build/dismantle, mechanic, boil water, farm) each have their own op
+file (`ZBB_Ops<Routine>.lua`), their own stub test (`tools/test_op_<routine>.py`, sharing
+`tools/op_harness.py`) and their own live probe (`ZB_PROBE=<name>` with `tools/skill_probe.py`).
+The agent's routines for them are in `agent/skills.py` (`agent/test_skills.py`), off unless
+`run_session --skills` names them. State adds `vision.vehicles` and, per inventory item,
+`tainted` litres and `pot`.
 
 ### Multiplayer facts the live runs taught (each is now a test)
 
