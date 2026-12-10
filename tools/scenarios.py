@@ -172,9 +172,8 @@ HOUSE = (10809, 10035, 0)
 HOUSE_AREA = (10801, 10032, 10814, 10043)
 HOUSE_DOORSTEP = (10807, 10047, 0)                 # outside, south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 minutes
-# PLAN 3.3 says 8 IN-GAME minutes; at this server's day length (1 in-game hour =
-# 2.5 real min) that is 20 s, too short to search one room. Judged in REAL
-# minutes until the user decides (asked 2026-12-09); the in-game figure is logged.
+# Real minutes (user, 2026-12-09: "read all unspecified times as real world
+# times with the gaming running at standard speed"); the in-game figure is logged.
 
 
 def reset_area(save_dir, area, backup_dir):
