@@ -361,6 +361,18 @@ for _ in range(5):
     except StopIteration:
         pass
 check("...the walk up cut short -> tried again next time, UP_TRIES (3) in all", walks == R.UP_TRIES, str(walks))
+ctx4.world.up_fails = {}
+g = R.loot(ctx4, R.LOOT_TAGS); next(g)
+try:
+    g.send([{"status": "completed", "reason": None}])
+except StopIteration:
+    pass
+a = next(R.loot(ctx4, R.LOOT_TAGS))
+check("...up once, nothing known left up there -> not up again", a[0]["op"] != "walk_to" or a[0].get("z") != 1, str(a))
+ctx4.world.containers["107,199,1"] = {"x": 107, "y": 199, "z": 1, "n": 2, "searched": False}
+ctx4.world.clear_intent("container")
+a = next(R.loot(ctx4, R.LOOT_TAGS))
+check("...down again with a container up there unsearched -> back up", a[0] == {"op": "walk_to", "x": 108, "y": 199, "z": 1}, str(a))
 st5 = state(containers=[cs[0]])
 st5["vision"]["building"] = st2["vision"]["building"]
 a = loot_first(st5)
@@ -372,6 +384,40 @@ w6 = Wm2.World()
 w6.observe(st6)
 tg = w6.explore_target(st6)
 check("upstairs with the house searched -> the explore target is at street level (z 0)", tg is not None and tg[2] == 0, str(tg))
+
+print("=== explore: the door of an unlooted house close by ===")
+st8 = state()
+st8["vision"]["exits"] = [{"type": "door", "x": 100, "y": 198, "z": 0},          # 2.5 tiles, his own cell
+                          {"type": "door", "x": 110, "y": 215, "z": 0}]          # the neighbour's, farther
+w8 = Wm2.World()
+w8.observe(st8)
+tg = w8.explore_target(st8)
+check("landed by a house: its door (his own cell, 2.5 tiles) before the neighbour's", tg is not None and tg[:2] == (100, 198), str(tg))
+w8.containers["99,196,0"] = {"x": 99, "y": 196, "z": 0, "searched": True, "n": 0}
+tg = w8.explore_target(st8)
+check("...that house already searched -> not its door again", tg is None or tg[:2] != (100, 198), str(tg))
+
+st9 = state()
+st9["vision"]["exits"] = [{"type": "door", "x": 100, "y": 197, "z": 0, "open": False, "locked": False}]
+def door_resp(act, ctx):
+    if act["op"] in ("walk_to", "run_to"):
+        ctx.state["self"]["x"], ctx.state["self"]["y"] = act["x"] + 0.5, act["y"] + 1.5
+    return "completed", None
+ctx9 = R.Ctx(None)
+ctx9.state = st9
+ctx9.world = Wm2.World()
+ctx9.world.observe(st9)
+g = R.loot(ctx9, R.LOOT_TAGS)
+sent = []
+try:
+    a = next(g)
+    for _ in range(10):
+        sent.append(a[0]); a = g.send([dict(zip(("status", "reason"), door_resp(a[0], ctx9)))])
+except StopIteration:
+    pass
+check("loot, nothing known, a closed door of an unlooted house 3.5 tiles off -> walk up to it, open it",
+      [x["op"] for x in sent][-2:] == ["walk_to", "open_door"] and sent[-1]["x"] == 100, str(sent))
+check("...then that door is not picked again", ctx9.world.is_blocked(100, 197), "")
 
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
