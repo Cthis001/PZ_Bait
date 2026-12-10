@@ -302,6 +302,32 @@ a = ff_drive(st1)
 check("...an unsearched fridge in view -> loot it, not forage", not (isinstance(a, list) and a[0]["op"] == "forage"), str(a))
 U.SKILLS = frozenset()
 
+# ------------------------------------------------------------------ loot trial (#9)
+print("=== loot: the house he is in first ===")
+
+
+def loot_first(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    import world as Wm
+    ctx.world = Wm.World()
+    ctx.world.observe(st)
+    try:
+        return next(R.loot(ctx, R.LOOT_TAGS))
+    except Exception as e:
+        return repr(e)
+
+
+cs = [{"x": 102, "y": 200, "z": 0, "type": "crate", "n": 2, "searched": False},     # nearer, outside
+      {"x": 110, "y": 205, "z": 0, "type": "fridge", "n": 2, "searched": False}]    # in the house
+st2 = state(containers=cs)
+st2["vision"]["building"] = {"id": "105,195", "x": 105, "y": 195, "w": 10, "h": 15, "containers": 1, "squares": 1}
+a = loot_first(st2)
+check("in a house -> its own containers before a nearer one outside it", isinstance(a, list) and a[0].get("x") == 110, str(a))
+st3 = state(containers=cs)
+a = loot_first(st3)
+check("...outdoors (no building) -> nearest first, as before", isinstance(a, list) and a[0].get("x") == 102, str(a))
+
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
     sys.exit(1)

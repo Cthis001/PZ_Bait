@@ -196,6 +196,11 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         # regression scenario #13: a building with >= HOT_ZOMBIES zombies
         # around it is not entered -- re-target (the next container) instead
         cands = [c for c in ctx.world.unsearched(ctx.state) if not hot(ctx, c)]
+        # finish the house he is in first (#9 loot trial, live 2026-12-09: 20 of
+        # its 42 container squares searched, then on to the next house, nearest-first)
+        b = ctx.state.get("vision", {}).get("building")
+        if isinstance(b, dict) and b.get("w"):
+            cands.sort(key=lambda c: not (b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]))
         # the held container first (see world.INTENT_TTL_S): after a flee it
         # is no longer the nearest, and picking the nearest anew doubled him back
         it = ctx.world.intent("container", ctx.state)
