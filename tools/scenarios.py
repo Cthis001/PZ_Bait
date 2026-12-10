@@ -310,8 +310,8 @@ SCENARIOS = {
     "loot_house": {
         "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
         "pass": ">= 80 % of containers searched, food/water/weapon taken, out in 8 in-game min, no death",
-        # 10 trials, unarmed, nothing given: python tools/run_session.py --minutes 6 --sessions 10 --fresh
-        #   --bridge --reflex --scenario loot_house --during agent/runtime.py
+        # 10 trials, a bat given: python tools/run_session.py --minutes 6 --sessions 10 --fresh --bridge
+        #   --reflex --clear-zombies 60 --give Base.BaseballBat --scenario loot_house --during agent/runtime.py
         # NOT --start-at: its landing check sees the teleport as a bad landing and
         # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
         "reset_area": HOUSE_AREA,
@@ -321,12 +321,13 @@ SCENARIOS = {
             # once for the whole 6 min (live 2026-12-09, 3 trials)
             {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
             # PLAN 3.3 tests the looting, not a fight: the street round the house is
-            # busy, and unarmed Tom fled it for the whole 6 min (live 2026-12-09).
-            # Twice: the first may come before the chunks round him are loaded.
-            {"name": "clear", "after": "teleport", "delay": 5, "where": HOUSE,
-             "server": "removezombies -x {x} -y {y} -z {z} -radius 40 -reanimated true"},
-            {"name": "clear_again", "after": "clear", "delay": 10, "where": HOUSE,
-             "server": "removezombies -x {x} -y {y} -z {z} -radius 40 -reanimated true"},
+            # busy, unarmed Tom fled it for the whole 6 min, and one clear of 40
+            # tiles was refilled within a minute (live 2026-12-09). So: 60 tiles,
+            # every 30 s while the trial runs.
+        ] + [
+            {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(11)
+        ] + [
             {"name": "window_end", "after": "teleport", "delay": 330, "mark": True},
         ],
         "judge": judge_loot_house,
