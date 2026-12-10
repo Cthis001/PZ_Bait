@@ -170,7 +170,7 @@ def judge_thirst(run_dir):
 # The judge reads the counts from the run, so a map change shows up there.
 HOUSE = (10809, 10035, 0)
 HOUSE_AREA = (10801, 10032, 10814, 10043)
-HOUSE_DOORSTEP = (10807, 10047, 0)                 # outside, south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
+HOUSE_INSIDE = (10805, 10035, 0)                   # a floor tile Tom stood on in the live trials   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 minutes
 # Real minutes (user, 2026-12-09: "read all unspecified times as real world
 # times with the gaming running at standard speed"); the in-game figure is logged.
@@ -232,10 +232,14 @@ def judge_loot_house(run_dir):
         exit_min = (out["t"] - t_in) / 60
         if out.get("hour") is not None and inside[0].get("hour") is not None:
             game_min = ((out["hour"] - inside[0]["hour"]) % 24) * 60
-    c0 = (s[0].get("carry") or {}) if s else {}
-    c1 = ((out or s[-1]).get("carry") or {})
-    took = [k for k in ("food", "water") if c1.get(k, 0) > c0.get(k, 0)] + (
-        ["weapon"] if c1.get("weapon") and not c0.get("weapon") else [])
+    # took = take_items (food / water / weapon tags) completed on the house's
+    # squares: a carry count misses what he ate there (live: 2 taken, 2 eaten)
+    tk = {e["seq"]: a for e in ev if e.get("kind") == "cmd" for a in e.get("actions", [])
+          if a.get("op") == "take_items" and b["x"] <= a.get("x", -1) < b["x"] + b["w"]
+          and b["y"] <= a.get("y", -1) < b["y"] + b["h"]}
+    took = sorted({t for e in ev if e.get("kind") == "ack" and e.get("seq") in tk and e.get("status") == "completed"
+                   for t in ((tk[e["seq"]].get("filter") or {}).get("tags") or ["items"])
+                   if t in ("Food", "Water", "Weapon", "items")})
     died = any(e.get("dead") for e in s)
     ok = (frac >= LOOT_SEARCHED and bool(took) and exit_min is not None and exit_min <= LOOT_EXIT_MIN and not died)
     exit_txt = (f"out after {exit_min:.1f} real min ({game_min or 0:.0f} in-game)" if exit_min is not None
@@ -322,10 +326,11 @@ SCENARIOS = {
         # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
         "reset_area": HOUSE_AREA,
         "steps": [
-            # outside, 4 tiles south of the footprint: he walks in ("enters", PLAN 3.3).
-            # Landed at 10809,10035 itself (corner, then mid-tile) every walk stopped at
-            # once for the whole 6 min (live 2026-12-09, 3 trials)
-            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
+            # inside, on a floor tile he walked over in the live trials. At 10809,10035
+            # itself every walk stopped at once (furniture?); from the doorstep south
+            # the nearest containers were the NEIGHBOURS' and he looted those first
+            # (live 2026-12-09)
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_INSIDE},
             # PLAN 3.3 tests the looting, not a fight: the street round the house is
             # busy, unarmed Tom fled it for the whole 6 min, and one clear of 40
             # tiles was refilled within a minute (live 2026-12-09). So: 60 tiles,

@@ -179,10 +179,17 @@ def srch(t, x, status="completed", seq=None):
     seq = seq or int(t * 10)
     return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "search_container", "x": x, "y": HY + 5, "z": 0}]},
             {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
+def take(t, x, status="completed", tags=("Food",)):
+    seq = int(t * 10) + 7
+    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "take_items", "x": x, "y": HY + 5, "z": 0,
+                                                              "filter": {"tags": list(tags)}}]},
+            {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
 def trial(n_ok, out_hour=10.15, carry=c1, out=True, extra=()):
     ev = [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6, True, 10.05, c0)]
     for k in range(n_ok):
         ev += srch(T + 20 + k * 5, HX + 1 + k)
+    if carry is c1:
+        ev += take(T + 45, HX + 1)
     ev += list(extra) + [lh(T + 60, B6, True, 10.10, carry)]
     if out:
         ev.append(lh(T + 70, None, False, out_hour, carry))
@@ -194,8 +201,8 @@ ok, why = trial(3, extra=srch(T + 50, HX + 1) + srch(T + 52, HX + 50) + srch(T +
 check("...3 of 5 (a repeat, one outside the footprint and a failed one don't count) -> FAIL", not ok and "3 of 5" in why, why)
 ok, why = trial(4, extra=[lh(T + 600, B6, True, 11.0, c1)])
 check("...still in the house 9.75 real min after going in (a later summary there) -> FAIL", not ok, why)
-ok, why = trial(4, carry=c0)
-check("...took nothing -> FAIL", not ok, why)
+ok, why = trial(4, carry=c0, extra=take(T + 46, HX + 2, "failed") + take(T + 48, HX + 50))
+check("...took nothing in the house (a failed take, one next door) -> FAIL", not ok and "nothing" in why, why)
 ok, why = trial(5, out=False)
 check("...never came out -> FAIL, said so", not ok and "never came out" in why, why)
 save = tempfile.mkdtemp()
@@ -208,7 +215,8 @@ check("reset_area: the house's chunks and one round it moved aside (3), the rest
       k == 3 and sorted(os.listdir(bk)) == ["1349_1253.bin", "1350_1254.bin", "1352_1255.bin"]
       and os.path.exists(os.path.join(save, "map", "1353", "1254.bin")), str(k))
 check("loot_house scenario resets HOUSE_AREA and lands mid-tile", SC.SCENARIOS["loot_house"].get("reset_area") == SC.HOUSE_AREA
-      and "{x}.5" in SC.SCENARIOS["loot_house"]["steps"][0]["server"])
+      and "{x}.5" in SC.SCENARIOS["loot_house"]["steps"][0]["server"]
+      and SC.SCENARIOS["loot_house"]["steps"][0]["where"] == SC.HOUSE_INSIDE)
 
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()
