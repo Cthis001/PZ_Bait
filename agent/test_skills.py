@@ -327,6 +327,15 @@ check("in a house -> its own containers before a nearer one outside it", isinsta
 st3 = state(containers=cs)
 a = loot_first(st3)
 check("...outdoors (no building) -> nearest first, as before", isinstance(a, list) and a[0].get("x") == 102, str(a))
+st4 = state(containers=[cs[0]])
+st4["vision"]["building"] = dict(st2["vision"]["building"], up={"x": 108, "y": 199, "z": 1})
+a = loot_first(st4)
+check("...this floor of the house done, a floor above -> walk_to the square upstairs", isinstance(a, list)
+      and a[0] == {"op": "walk_to", "x": 108, "y": 199, "z": 1}, str(a))
+st5 = state(containers=[cs[0]])
+st5["vision"]["building"] = st2["vision"]["building"]
+a = loot_first(st5)
+check("...no floor above -> on to the nearest outside", isinstance(a, list) and a[0].get("x") == 102, str(a))
 
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")

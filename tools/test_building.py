@@ -25,7 +25,7 @@ _HSQ = {}
 function _hsq(x, y, z, room, objs)
     local o = objs or {}
     _HSQ[x .. "," .. y .. "," .. z] = { getRoom = function() return room end, getBuilding = function() return _BLD end,
-        getObjects = function() return _list(o) end }
+        getObjects = function() return _list(o) end, isFree = function() return true end }
 end
 _NOC = { getContainer = function() return nil end }
 """
@@ -39,6 +39,7 @@ _hsq({X} + 1, {Y}, 0, "kitchen", {{ _cont(false) }})
 _hsq({X} + 2, {Y}, 0, "bedroom", {{ _cont(true) }})
 _hsq({X} + 3, {Y} + 2, 0, nil, {{ _cont(false) }})                    -- the yard bin: no room
 _hsq({X}, {Y}, 1, "attic", {{ _cont(false) }})
+_hsq({X} + 1, {Y}, 1, "attic", {{}})                                   -- a free attic square
 local cell0 = getCell
 getCell = function()
     local c = cell0()
@@ -53,6 +54,8 @@ b = json.loads(js)
 h.check("rooms 3 (both floors), with their names", b["rooms"] == 3 and b["room_names"] == ["kitchen", "bedroom", "attic"], js)
 h.check("containers 5 inside rooms on both floors (the yard bin and the chair not counted), on 4 squares",
         b["containers"] == 5 and b["squares"] == 4, js)
+h.check("floors: 3 container squares downstairs, 1 up; 'up' = the free attic square",
+        b["floors"] == {"0": 3, "1": 1} and b["up"] == {"x": X + 1, "y": Y, "z": 1}, js)
 h.check("id 'x,y' and footprint from the BuildingDef", b["id"] == f"{X},{Y}" and (b["x"], b["y"], b["w"], b["h"]) == (X, Y, 4, 3), js)
 h.check("outdoors / no building -> null", L.eval("ZBB.Building.vision(_PLAYER, { getBuilding = function() return nil end })") == "null")
 L.execute(f"_HSQ['{X + 1},{Y},0'] = nil")

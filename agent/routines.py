@@ -200,7 +200,19 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         # its 42 container squares searched, then on to the next house, nearest-first)
         b = ctx.state.get("vision", {}).get("building")
         if isinstance(b, dict) and b.get("w"):
-            cands.sort(key=lambda c: not (b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]))
+            inside = lambda c: b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]
+            cands.sort(key=lambda c: not inside(c))
+            # this floor done, a floor above -> up the stairs first (live: the ground
+            # floor only, 22 of 42; the game's path finder takes the stairs)
+            up = b.get("up")
+            tried = getattr(ctx.world, "went_up", set())
+            if (up and not any(inside(c) for c in cands) and int(me(ctx)["z"]) < up["z"]
+                    and b["id"] not in tried):
+                ctx.world.went_up = tried | {b["id"]}
+                ctx.log("loot_upstairs", building=b["id"], to=up)
+                res = yield [{"op": "walk_to", "x": up["x"], "y": up["y"], "z": up["z"]}]
+                if ok(res):
+                    continue
         # the held container first (see world.INTENT_TTL_S): after a flee it
         # is no longer the nearest, and picking the nearest anew doubled him back
         it = ctx.world.intent("container", ctx.state)

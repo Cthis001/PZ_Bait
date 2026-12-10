@@ -11,6 +11,10 @@
 --
 --   vision.building   null outdoors / outside any building, else
 --   {"id", "rooms", "room_names", "x", "y", "w", "h", "containers", "squares"}
+--   plus "floors" {"<z>": container squares on that floor} and "up": a free
+--   square in a room on the floor above the ground ({x,y,z} or null): live
+--   loot trial (2026-12-09) Tom searched the ground floor only, 16 of the
+--   house's 42 container squares are upstairs.
 --   id = "x,y" of the footprint; squares = squares holding a container (one
 --   search_container op searches a square); recounted at most every 5 s.
 --   Not ItemContainer:isExplored(): live (loot trial 1, 2026-12-09) 44 of 49
@@ -38,6 +42,7 @@ function B.scan(def)
         if z > z1 then z1 = z end
     end
     local n, squares = 0, 0
+    local floors, up = {}, nil
     local cell = getCell()
     for z = z0, z1 do
         for x = def:getX(), def:getX2() - 1 do
@@ -50,12 +55,17 @@ function B.scan(def)
                         if objs:get(i):getContainer() then here = here + 1 end
                     end
                     n = n + here
-                    if here > 0 then squares = squares + 1 end
+                    if here > 0 then
+                        squares = squares + 1
+                        floors[z] = (floors[z] or 0) + 1
+                    elseif z > 0 and not up and sq:isFree(false) then
+                        up = { x = x, y = y, z = z }
+                    end
                 end
             end
         end
     end
-    return names, n, squares
+    return names, n, squares, floors, up
 end
 
 function B.vision(p, sq)
@@ -65,10 +75,14 @@ function B.vision(p, sq)
     local now = getTimestampMs()
     local id = def:getX() .. "," .. def:getY()
     if not (B.cache and B.cache.id == id and now - B.cache.t < B.TTL_MS) then
-        local names, n, s = B.scan(def)
+        local names, n, s, floors, up = B.scan(def)
+        local fl = {}
+        for z, k in pairs(floors) do table.insert(fl, string.format('"%d":%d', z, k)) end
+        table.sort(fl)
         B.cache = { id = id, t = now, json = string.format(
-            '{"id":"%s","rooms":%d,"room_names":[%s],"x":%d,"y":%d,"w":%d,"h":%d,"containers":%d,"squares":%d}',
-            id, #names, table.concat(names, ","), def:getX(), def:getY(), def:getW(), def:getH(), n, s) }
+            '{"id":"%s","rooms":%d,"room_names":[%s],"x":%d,"y":%d,"w":%d,"h":%d,"containers":%d,"squares":%d,"floors":{%s},"up":%s}',
+            id, #names, table.concat(names, ","), def:getX(), def:getY(), def:getW(), def:getH(), n, s,
+            table.concat(fl, ","), up and string.format('{"x":%d,"y":%d,"z":%d}', up.x, up.y, up.z) or "null") }
     end
     return B.cache.json
 end
