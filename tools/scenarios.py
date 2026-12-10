@@ -169,7 +169,8 @@ def judge_thirst(run_dir):
 # 2 bedrooms, 2 bathrooms, plus halls, closets and empties), 49 containers.
 # The judge reads the counts from the run, so a map change shows up there.
 HOUSE = (10809, 10035, 0)
-HOUSE_AREA = (10801, 10032, 10814, 10043)   # x0, y0, x1, y1: the chunks reset before each trial
+HOUSE_AREA = (10801, 10032, 10814, 10043)
+HOUSE_DOORSTEP = (10807, 10047, 0)                 # outside, south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 in-game min
 
 
@@ -315,8 +316,17 @@ SCENARIOS = {
         # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
         "reset_area": HOUSE_AREA,
         "steps": [
-            # the middle of the tile: at the corner (live trial 1) every walk stopped at once
-            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE},
+            # outside, 4 tiles south of the footprint: he walks in ("enters", PLAN 3.3).
+            # Landed at 10809,10035 itself (corner, then mid-tile) every walk stopped at
+            # once for the whole 6 min (live 2026-12-09, 3 trials)
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
+            # PLAN 3.3 tests the looting, not a fight: the street round the house is
+            # busy, and unarmed Tom fled it for the whole 6 min (live 2026-12-09).
+            # Twice: the first may come before the chunks round him are loaded.
+            {"name": "clear", "after": "teleport", "delay": 5, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 40 -reanimated true"},
+            {"name": "clear_again", "after": "clear", "delay": 10, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 40 -reanimated true"},
             {"name": "window_end", "after": "teleport", "delay": 330, "mark": True},
         ],
         "judge": judge_loot_house,
