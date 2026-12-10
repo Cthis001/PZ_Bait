@@ -184,6 +184,9 @@ def approach(ctx, x, y, z, within=INTENT_LEG, leg=INTENT_LEG, legs=6):
     return math.hypot(x - m["x"], y - m["y"]) <= within
 
 
+UP_TRIES = 3                  # walks up to a house's top floor before giving it up (#9)
+
+
 def loot(ctx, tags, max_containers=MAX_CONTAINERS):
     """Search nearby unsearched containers, take what matches `tags`.
     If none are known, walk toward the least-visited direction."""
@@ -204,15 +207,20 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
             cands.sort(key=lambda c: not inside(c))
             # this floor done, a floor above -> up the stairs first (live: the ground
             # floor only, 22 of 42; the game's path finder takes the stairs)
+            # Up to UP_TRIES walks: live, a zombie on the landing cut the first one
+            # short and he never tried again (64 %, the top floor unsearched).
             up = b.get("up")
-            tried = getattr(ctx.world, "went_up", set())
+            tries = getattr(ctx.world, "up_tries", {})
             if (up and not any(inside(c) for c in cands) and int(me(ctx)["z"]) < up["z"]
-                    and b["id"] not in tried):
-                ctx.world.went_up = tried | {b["id"]}
-                ctx.log("loot_upstairs", building=b["id"], to=up)
+                    and tries.get(b["id"], 0) < UP_TRIES):
+                tries[b["id"]] = tries.get(b["id"], 0) + 1
+                ctx.world.up_tries = tries
+                ctx.log("loot_upstairs", building=b["id"], to=up, attempt=tries[b["id"]])
                 res = yield [{"op": "walk_to", "x": up["x"], "y": up["y"], "z": up["z"]}]
                 if ok(res):
+                    tries[b["id"]] = UP_TRIES       # up: no more walks up for this house
                     continue
+                return took > 0     # cut short (a zombie, a reflex): the next routine retries
         # the held container first (see world.INTENT_TTL_S): after a flee it
         # is no longer the nearest, and picking the nearest anew doubled him back
         it = ctx.world.intent("container", ctx.state)

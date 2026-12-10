@@ -332,6 +332,23 @@ st4["vision"]["building"] = dict(st2["vision"]["building"], up={"x": 108, "y": 1
 a = loot_first(st4)
 check("...this floor of the house done, a floor above -> walk_to the square upstairs", isinstance(a, list)
       and a[0] == {"op": "walk_to", "x": 108, "y": 199, "z": 1}, str(a))
+ctx4 = R.Ctx(None)
+ctx4.state = st4
+import world as Wm3
+ctx4.world = Wm3.World()
+ctx4.world.observe(st4)
+walks = 0
+for _ in range(5):
+    g = R.loot(ctx4, R.LOOT_TAGS)
+    a = next(g)
+    if a[0]["op"] != "walk_to":
+        break
+    walks += 1
+    try:
+        g.send([{"status": "aborted", "reason": "reflex:back_off"}])
+    except StopIteration:
+        pass
+check("...the walk up cut short -> tried again next time, UP_TRIES (3) in all", walks == R.UP_TRIES, str(walks))
 st5 = state(containers=[cs[0]])
 st5["vision"]["building"] = st2["vision"]["building"]
 a = loot_first(st5)
