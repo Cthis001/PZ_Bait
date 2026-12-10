@@ -1912,15 +1912,28 @@ IMPL.harvest = function(p, a)
     verify = function() local pl = CFarmingSystem.instance:getLuaObjectOnSquare(sq); return pl == nil or not pl:canHarvest() end }
 end
 
+--- Waterings an item holds, as the farming menu counts them
+-- (ISFarmingMenu.getWaterUsesInteger, 42.22.2): only Water or TaintedWater as
+-- the PRIMARY fluid. Live (harvest probe 2026-12-09): a spawned water bottle
+-- of carbonated water passed waterIn, then ISWaterPlantAction:isValid refused
+-- it -- dropped_mid_group on every try.
+local function waterUses(it)
+    if ISFarmingMenu and ISFarmingMenu.getWaterUsesInteger then
+        local ok, n = pcall(ISFarmingMenu.getWaterUsesInteger, it)
+        if ok then return n or 0 end
+    end
+    return waterIn(it) > 0 and it:getCurrentUses() or 0
+end
+
 IMPL.water_crop = function(p, a)
     local sq = squareOf(a)
     if not sq then return nil, "failed", "square_not_loaded" end
     local plant = plantAt(sq)
     if not plant or plant.state ~= "seeded" then return nil, "failed", "no_seeded_plant_there" end
     if (plant.waterLvl or 0) >= 100 then return nil, "completed", "already_watered" end
-    local can = O.findCarried(p, nil, function(x) return waterIn(x) > 0 end)
+    local can = O.findCarried(p, nil, function(x) return waterUses(x) > 0 end)
     if not can then return nil, "failed", "no_water_carried" end
-    local use = math.min(10, math.ceil((100 - (plant.waterLvl or 0)) / 10), can:getCurrentUses())
+    local use = math.min(10, math.ceil((100 - (plant.waterLvl or 0)) / 10), waterUses(can))
     local w0 = plant.waterLvl or 0
     if use < 1 then return nil, "failed", "container_empty" end
     return { queued = newActions(p, function()

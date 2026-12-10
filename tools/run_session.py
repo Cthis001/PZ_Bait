@@ -408,14 +408,14 @@ def fresh_player(server: str, user: str) -> int:
 
 
 # ------------------------------------------------------------------ server
-def sandbox_patch(server_name: str, key: str, value: int):
-    """Set one integer SandboxVars option for this run (the server reads the file
+def sandbox_patch(server_name: str, key: str, value):
+    """Set one number SandboxVars option for this run (the server reads the file
     at each start). Returns restore(): puts the original bytes back. A copy is
     kept next to it (.zb_orig) in case the run is killed before restore."""
     p = os.path.join(ZHOME, "Server", f"{server_name}_SandboxVars.lua")
     with open(p, "rb") as f:
         orig = f.read()
-    new, n = re.subn(rb"(\n[ \t]*" + key.encode() + rb" = )\d+,",
+    new, n = re.subn(rb"(\n[ \t]*" + key.encode() + rb" = )[\d.]+,",
                      lambda m: m.group(1) + str(value).encode() + b",", orig, count=1)
     if n != 1:
         raise RuntimeError(f"{key} not found in {p}")
@@ -1052,10 +1052,14 @@ def main(argv=None):
                          "when one can't be reached (agent/routines.py WINDOW TACTIC)")
     ap.add_argument("--tire-test", action="store_true",
                     help="#5 A/B only: calm, every 2.5 min Tom sprints until tired, so rest gets exercised")
+    ap.add_argument("--skill-test", action="store_true",
+                    help="skill A/B only: calm, every 2.5 min Tom runs the next --skills routine in turn")
     ap.add_argument("--window-test", action="store_true",
                     help="#22 A/B only: calm, every 2.5 min Tom gets in through the nearest window within 25")
     ap.add_argument("--fast-needs", action="store_true",
                     help="#60 A/B only: hunger, thirst and fatigue at the server's Very Fast (x2) for this run")
+    ap.add_argument("--farming-speed", type=float, default=None, metavar="X",
+                    help="harvest probe only: sandbox FarmingSpeedNew (0.1-100, default 1) for this run, restored after")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -1082,6 +1086,7 @@ def main(argv=None):
     os.environ["ZB_WINDOW"] = args.window
     os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"
     os.environ["ZB_WINDOW_TEST"] = "1" if args.window_test else "0"
+    os.environ["ZB_SKILL_TEST"] = "1" if args.skill_test else "0"
     if not preflight(args):
         return 2
     if args.dry_run:
@@ -1096,15 +1101,37 @@ def main(argv=None):
     # #60 needs study: hunger and thirst at the server's "Very Fast" (x2.0,
     # SandboxOptions.getStatsDecreaseMultiplier, javap 42.22.2); a client-side
     # set is undone by the server within 2 s (3 probes, 2026-12-08)
-    restore_sandbox = sandbox_patch(args.server, "StatsDecrease", 1) if args.fast_needs else None
+    restores = []
+    if args.fast_needs:
+        restores.append(sandbox_patch(args.server, "StatsDecrease", 1))
+    if args.farming_speed is not None:
+        if not 0.1 <= args.farming_speed <= 100:
+            ap.error("--farming-speed: 0.1 to 100")
+        # crops grow X times faster; a seeded carrot is ripe within a sprint at 100
+        restores.append(sandbox_patch(args.server, "FarmingSpeedNew", args.farming_speed))
+    reset = None
+    if args.scenario:
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import scenarios as _sc
+        area = _sc.SCENARIOS[args.scenario].get("reset_area")
+        if area:
+            def reset(n):
+                # the loot trial (#9): the same full house every trial
+                k = _sc.reset_area(os.path.join(ZHOME, "Saves", "Multiplayer", args.server), area,
+                                   os.path.join(RUNS, f"{stamp}_reset", f"s{n}"))
+                log(f"scenario reset: {k} saved map chunks over {area} moved aside; the server rebuilds them")
     try:
         if args.fresh:
             fresh_player(args.server, args.user)
+        if reset:
+            reset(1)
         server.start()
         for n in range(1, args.sessions + 1):
             if args.fresh and n > 1:
                 server.stop()
                 fresh_player(args.server, args.user)
+                if reset:
+                    reset(n)
                 server.start()
             run_id = f"{stamp}_s{n}"
             run_dir = os.path.join(RUNS, run_id)
@@ -1141,8 +1168,8 @@ def main(argv=None):
     finally:
         remove_autorun()
         server.stop()
-        if restore_sandbox:
-            restore_sandbox()
+        for restore in reversed(restores):
+            restore()
     return 0 if results and all(r["outcome"] == "time_up" for r in results) else 1
 
 

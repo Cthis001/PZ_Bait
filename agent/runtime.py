@@ -303,7 +303,14 @@ class Agent:
                          cmds=self.ex.cmds, switches=self.switches,
                          known_containers=len(self.world.containers),
                          searched=sum(1 for c in self.world.containers.values() if c.get("searched")),
-                         goal_minutes={k: round(v, 2) for k, v in self.goal_minutes.items()})
+                         goal_minutes={k: round(v, 2) for k, v in self.goal_minutes.items()},
+                         # the 6-room loot trial (#9): the house he is in, and what he carries
+                         indoors=(self.ctx.state.get("world") or {}).get("indoors"),
+                         building=self.ctx.state.get("vision", {}).get("building"),
+                         carry={"food": sum(i["n"] for i in self.ctx.state.get("inventory", []) if i.get("food")),
+                                "water": round(sum(i.get("water", 0.0) for i in self.ctx.state.get("inventory", [])), 2),
+                                "weapon": any(i.get("weapon") for i in self.ctx.state.get("inventory", []))
+                                or bool((m.get("equipped") or {}).get("primary"))})
             if now - last_save >= 30:
                 last_save = now
                 self.world.save()

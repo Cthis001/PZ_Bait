@@ -231,6 +231,148 @@ check("routines registered: forage, boil_water, salvage, mechanic from skills.py
       all(R.ROUTINES[g] is S.ROUTINES[g] for g in ("forage", "boil_water", "salvage", "mechanic"))
       and R.ROUTINES["farm"] is R.farm and set(U.GOALS) >= set(S.ROUTINES))
 
+# ------------------------------------------------------------------ A/B forcing
+print("=== skill test (--skill-test) ===")
+logged = []
+
+
+def st_drive(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    ctx.log = lambda kind, **kw: logged.append((kind, kw))
+    return drive(lambda c: S.skill_test(ctx), st, lambda a, c: ("failed", "nothing_spotted"))
+
+
+W = type("W", (), {})()
+R_Ctx = R.Ctx
+R.Ctx = lambda _: type("C", (), {"world": W, "state": None, "log": lambda self, *a, **k: None})()
+res, sent = st_drive(state())
+check("off unless ZB_SKILL_TEST -> nothing sent", sent == [] and logged == [], str(sent))
+S.SKILL_TEST = True
+U.SKILLS = frozenset({"forage", "salvage"})
+res, sent = st_drive(state(zombies=[{"x": 105, "y": 200, "dist": 5}]))
+check("a zombie within 20 -> no test", sent == [], str(sent))
+res, sent = st_drive(state())
+check("calm: runs the first --skills routine in TEST_ORDER (forage; boil_water not named)",
+      sent and sent[0]["op"] == "forage" and logged[0] == ("skill_test", {"goal": "forage"}), str((sent[:1], logged[:1])))
+res, sent = st_drive(state())
+check("...not again within TEST_EVERY_S", sent == [], str(sent))
+W.skill_test_at = 0
+logged.clear()
+res, sent = st_drive(state())
+check("...then the next one in turn (salvage)", logged and logged[0] == ("skill_test", {"goal": "salvage"}), str(logged))
+R.Ctx = R_Ctx
+S.SKILL_TEST = False
+U.SKILLS = frozenset()
+check("loot_building runs the skill test first (with the other A/B forcings)",
+      "_skills.skill_test(ctx)" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "routines.py")).read())
+
+# ------------------------------------------------------------------ forage rather than starve (#37)
+print("=== find_food falls back to forage ===")
+U.SKILLS = frozenset({"forage"})
+
+
+def ff_drive(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    import world as Wm
+    ctx.world = Wm.World()
+    ctx.world.observe(st)
+    gen = R.find_food(ctx)
+    try:
+        return next(gen)
+    except StopIteration:
+        return None
+    except Exception as e:
+        return repr(e)
+
+
+hungry = dict(stats={"hunger": 0.3})
+st0 = state()
+st0["self"].update(hungry)
+a = ff_drive(st0)
+check("hungry, no food, nothing unsearched about (a forest), forage on -> forage", isinstance(a, list) and a[0]["op"] == "forage", str(a))
+U.SKILLS = frozenset()
+a = ff_drive(st0)
+check("...forage not in --skills -> no forage (the loot walk as before)", not (isinstance(a, list) and a[0]["op"] == "forage"), str(a))
+U.SKILLS = frozenset({"forage"})
+st1 = state(containers=[{"x": 104, "y": 200, "z": 0, "type": "fridge", "n": 3, "searched": False}])
+st1["self"].update(hungry)
+a = ff_drive(st1)
+check("...an unsearched fridge in view -> loot it, not forage", not (isinstance(a, list) and a[0]["op"] == "forage"), str(a))
+U.SKILLS = frozenset()
+
+# ------------------------------------------------------------------ loot trial (#9)
+print("=== loot: the house he is in first ===")
+
+
+def loot_first(st):
+    ctx = R.Ctx(None)
+    ctx.state = st
+    import world as Wm
+    ctx.world = Wm.World()
+    ctx.world.observe(st)
+    try:
+        return next(R.loot(ctx, R.LOOT_TAGS))
+    except Exception as e:
+        return repr(e)
+
+
+cs = [{"x": 102, "y": 200, "z": 0, "type": "crate", "n": 2, "searched": False},     # nearer, outside
+      {"x": 110, "y": 205, "z": 0, "type": "fridge", "n": 2, "searched": False}]    # in the house
+st2 = state(containers=cs)
+st2["vision"]["building"] = {"id": "105,195", "x": 105, "y": 195, "w": 10, "h": 15, "containers": 1, "squares": 1}
+a = loot_first(st2)
+check("in a house -> its own containers before a nearer one outside it", isinstance(a, list) and a[0].get("x") == 110, str(a))
+st3 = state(containers=cs)
+a = loot_first(st3)
+check("...outdoors (no building) -> nearest first, as before", isinstance(a, list) and a[0].get("x") == 102, str(a))
+ctx7 = R.Ctx(None)
+ctx7.state = st3
+import world as Wm4
+ctx7.world = Wm4.World()
+ctx7.world.observe(st3)
+ctx7.world.home_b = st2["vision"]["building"]
+a = next(R.loot(ctx7, R.LOOT_TAGS))
+check("...stepped out of the house just now (within 20) -> still its containers first", a[0].get("x") == 110, str(a))
+ctx7.world.clear_intent("container")        # the walk the first ask set
+ctx7.world.home_b = dict(st2["vision"]["building"], x=300, y=300)
+a = next(R.loot(ctx7, R.LOOT_TAGS))
+check("...a house left far behind -> forgotten, nearest first", a[0].get("x") == 102 and ctx7.world.home_b is None, str(a))
+st4 = state(containers=[cs[0]])
+st4["vision"]["building"] = dict(st2["vision"]["building"], up={"x": 108, "y": 199, "z": 1})
+a = loot_first(st4)
+check("...this floor of the house done, a floor above -> walk_to the square upstairs", isinstance(a, list)
+      and a[0] == {"op": "walk_to", "x": 108, "y": 199, "z": 1}, str(a))
+ctx4 = R.Ctx(None)
+ctx4.state = st4
+import world as Wm3
+ctx4.world = Wm3.World()
+ctx4.world.observe(st4)
+walks = 0
+for _ in range(5):
+    g = R.loot(ctx4, R.LOOT_TAGS)
+    a = next(g)
+    if a[0]["op"] != "walk_to":
+        break
+    walks += 1
+    try:
+        g.send([{"status": "aborted", "reason": "reflex:back_off"}])
+    except StopIteration:
+        pass
+check("...the walk up cut short -> tried again next time, UP_TRIES (3) in all", walks == R.UP_TRIES, str(walks))
+st5 = state(containers=[cs[0]])
+st5["vision"]["building"] = st2["vision"]["building"]
+a = loot_first(st5)
+check("...no floor above -> on to the nearest outside", isinstance(a, list) and a[0].get("x") == 102, str(a))
+import world as Wm2
+st6 = state()
+st6["self"]["z"] = 1
+w6 = Wm2.World()
+w6.observe(st6)
+tg = w6.explore_target(st6)
+check("upstairs with the house searched -> the explore target is at street level (z 0)", tg is not None and tg[2] == 0, str(tg))
+
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
     sys.exit(1)

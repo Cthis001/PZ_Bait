@@ -38,6 +38,8 @@ jobs:
         run: python tools/test_op_mechanic.py
       - name: Op test - boil water
         run: python tools/test_op_boil.py
+      - name: Building vision (loot trial)
+        run: python tools/test_building.py
       - name: Metrics tests
         run: |
           python learning/metrics/test_acquisition.py

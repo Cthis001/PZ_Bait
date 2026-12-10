@@ -436,7 +436,7 @@ class World:
         Tries the direct heading, then +-45 and +-90 degrees, skipping
         blocked spots."""
         me = st["self"]
-        z = int(me["z"])
+        z = 0                   # street level, as explore_target
         goal = None
         far = [c for c in self.containers.values()
                if not c.get("searched") and c.get("n", 1) and c.get("z", 0) == z
@@ -494,7 +494,9 @@ class World:
         before; only then a blind point, least-visited direction first."""
         me = st["self"]
         here = cell_of(me["x"], me["y"])
-        z = int(me["z"])
+        # exploring is street level: from upstairs (the loot trial went up for a
+        # house's top floor) every target on z 1 was "square_not_loaded" for 4 min
+        z = 0
         cands = []
         for e in st["vision"].get("exits", []):
             if e.get("type") == "door" and not e.get("barricaded"):

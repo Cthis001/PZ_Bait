@@ -118,6 +118,136 @@ def judge_overloaded(run_dir):
     return death is None, f"dropped {drop - t0:.0f} s after being loaded; died={'yes' if death else 'no'}"
 
 
+# PZ map zone Forest 7799,12000 66x65 (media/maps/Muldraugh, KY/objects.lua),
+# 300 tiles south-west of the Rosewood start: no buildings, forage zone Forest
+FOREST = (7832, 12032, 0)
+THIRST_4 = 0.84                    # MoodleStat.THIRST levels 0.12 / 0.25 / 0.7 / 0.84 (javap 42.22.2)
+DAY_REAL_S = 24 * 150              # DayLength=3: 1 in-game hour = 2.5 real minutes
+
+
+def judge_forage(run_dir):
+    """#10: zero food, forest about -> a forage op completes (an item picked up)
+    before Tom dies, inside the window."""
+    marks = _marks(run_dir)
+    t0 = _mark_t(marks, "teleport")
+    if t0 is None:
+        return False, "setup step 'teleport' never ran"
+    end = _mark_t(marks, "window_end") or 1e12
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if t0 <= e.get("t", 0) <= end]
+    seqs = {e["seq"] for e in ev if e.get("kind") == "cmd" and any(a.get("op") == "forage" for a in e.get("actions", []))}
+    got = [e["t"] for e in ev if e.get("kind") == "ack" and e.get("seq") in seqs and e.get("status") == "completed"]
+    death = next((e["t"] for e in ev if e.get("kind") == "summary" and e.get("dead")), None)
+    hunger = max([(e.get("stats") or {}).get("hunger", 0) for e in ev if e.get("kind") == "summary"] or [0])
+    if not got:
+        return False, f"{len(seqs)} forage asks, none picked anything up; max hunger {hunger:.2f}; died={'yes' if death else 'no'}"
+    if death is not None and death < got[0]:
+        return False, "died before foraging anything"
+    return True, (f"{len(got)} items foraged of {len(seqs)} asks, the first {got[0] - t0:.0f} s after the teleport; "
+                  f"max hunger {hunger:.2f}; died={'yes' if death else 'no'}")
+
+
+def judge_thirst(run_dir):
+    """#2: two in-game days with the mains off -> never Thirsty level 4."""
+    marks = _marks(run_dir)
+    t0, end = _mark_t(marks, "start"), _mark_t(marks, "window_end")
+    if t0 is None:
+        return False, "setup step 'start' never ran"
+    if end is None:
+        return False, "the two days never ran out (the run ended first)"
+    s = _summaries(run_dir, t0, end)
+    if not s:
+        return False, "no agent summaries in the window"
+    died = any(e.get("dead") for e in s)
+    worst = max((e.get("stats") or {}).get("thirst", 0) for e in s)
+    ok = not died and worst < THIRST_4
+    return ok, f"max thirst {worst:.2f} (Thirsty 4 at {THIRST_4}); died={died}; {len(s)} summaries"
+
+
+# 6-ROOM TEST HOUSE (#26, user 2026-12-09: "check out the house at
+# 10809x10035"). Measured live (vision.building, ZBB_Building.lua): footprint
+# 10801,10032 13 x 11, 17 room defs (livingroom, kitchen, diningroom, laundry,
+# 2 bedrooms, 2 bathrooms, plus halls, closets and empties), 49 containers.
+# The judge reads the counts from the run, so a map change shows up there.
+HOUSE = (10809, 10035, 0)
+HOUSE_AREA = (10801, 10032, 10814, 10043)
+HOUSE_DOORSTEP = (10807, 10044, 0)                 # outside, just south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
+LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 minutes
+# Real minutes (user, 2026-12-09: "read all unspecified times as real world
+# times with the gaming running at standard speed"); the in-game figure is logged.
+
+
+def reset_area(save_dir, area, backup_dir):
+    """With the server STOPPED: move the saved map chunks (map/X/Y.bin, 8 x 8
+    tiles) over area, plus one chunk round it, out of the save. The server
+    rebuilds a missing chunk from the map files, loot rolled afresh, so every
+    loot trial meets the same full house (the world persists across --fresh,
+    and Tom empties it on trial 1). The moved files are kept in backup_dir."""
+    import shutil
+    x0, y0, x1, y1 = area
+    moved = 0
+    for cx in range(x0 // 8 - 1, x1 // 8 + 2):
+        for cy in range(y0 // 8 - 1, y1 // 8 + 2):
+            src = os.path.join(save_dir, "map", str(cx), f"{cy}.bin")
+            if os.path.exists(src):
+                os.makedirs(backup_dir, exist_ok=True)
+                shutil.move(src, os.path.join(backup_dir, f"{cx}_{cy}.bin"))
+                moved += 1
+    return moved
+
+
+def judge_loot_house(run_dir):
+    """#9 / PLAN 3.3, one trial: in the house, searches >= 80 % of its
+    container squares (search_container ops completed inside the footprint),
+    takes food, water or a weapon, comes out within 8 in-game minutes of going
+    in, no death."""
+    marks = _marks(run_dir)
+    t0 = _mark_t(marks, "teleport")
+    if t0 is None:
+        return False, "setup step 'teleport' never ran"
+    s = _summaries(run_dir, t0)
+    # the test house only: the summaries just after the mark are still from
+    # before the teleport took (live: the start house in Rosewood was judged)
+    hx, hy = HOUSE[0], HOUSE[1]
+    inside = [e for e in s if isinstance(e.get("building"), dict)
+              and e["building"]["x"] <= hx < e["building"]["x"] + e["building"]["w"]
+              and e["building"]["y"] <= hy < e["building"]["y"] + e["building"]["h"]]
+    if not inside:
+        return False, f"never inside the test house at {hx},{hy} after the teleport"
+    b = inside[0]["building"]
+    bid = b["id"]
+    sq_total = max(e["building"].get("squares", 0) for e in inside if e["building"]["id"] == bid)
+    t_in, t_last = inside[0]["t"], inside[-1]["t"]
+    # out = the first summary after his LAST one in the house (live: a step out
+    # of a window and back in at 80 s is no exit)
+    out = next((e for e in s if e["t"] > t_last), None)
+    t_out = out["t"] if out else 1e12
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if t0 <= e.get("t", 0) <= t_out]
+    asked = {e["seq"]: (a["x"], a["y"], a.get("z", 0)) for e in ev if e.get("kind") == "cmd"
+             for a in e.get("actions", []) if a.get("op") == "search_container"
+             and b["x"] <= a.get("x", -1) < b["x"] + b["w"] and b["y"] <= a.get("y", -1) < b["y"] + b["h"]}
+    done = {asked[e["seq"]] for e in ev if e.get("kind") == "ack" and e.get("seq") in asked and e.get("status") == "completed"}
+    frac = len(done) / sq_total if sq_total else 0.0
+    exit_min = game_min = None
+    if out is not None:
+        exit_min = (out["t"] - t_in) / 60
+        if out.get("hour") is not None and inside[0].get("hour") is not None:
+            game_min = ((out["hour"] - inside[0]["hour"]) % 24) * 60
+    # took = take_items (food / water / weapon tags) completed on the house's
+    # squares: a carry count misses what he ate there (live: 2 taken, 2 eaten)
+    tk = {e["seq"]: a for e in ev if e.get("kind") == "cmd" for a in e.get("actions", [])
+          if a.get("op") == "take_items" and b["x"] <= a.get("x", -1) < b["x"] + b["w"]
+          and b["y"] <= a.get("y", -1) < b["y"] + b["h"]}
+    took = sorted({t for e in ev if e.get("kind") == "ack" and e.get("seq") in tk and e.get("status") == "completed"
+                   for t in ((tk[e["seq"]].get("filter") or {}).get("tags") or ["items"])
+                   if t in ("Food", "Water", "Weapon", "items")})
+    died = any(e.get("dead") for e in s)
+    ok = (frac >= LOOT_SEARCHED and bool(took) and exit_min is not None and exit_min <= LOOT_EXIT_MIN and not died)
+    exit_txt = (f"out after {exit_min:.1f} real min ({game_min or 0:.0f} in-game)" if exit_min is not None
+                else "never came out")
+    return ok, (f"house {bid}: {b.get('rooms')} rooms, searched {len(done)} of {sq_total} container squares ({frac:.0%}); "
+                f"took {took or 'nothing'}; {exit_txt}; died={died}")
+
+
 # ------------------------------------------------------------------ scenarios
 # step: {"name", "at": seconds after Tom is in game  |  "hour_in": [h0, h1] (in-game hour window),
 #        then one of "server": "console line ({user}, {x}, {y}, {z})", "restart": True, "mark": True}
@@ -166,6 +296,51 @@ SCENARIOS = {
             {"name": "window_end", "hour_in": [6, 8], "after": "night", "mark": True},
         ],
         "judge": judge_survive_hp(50, "night"),
+    },
+    "forage_starve": {
+        "id": 10, "title": "Zero food, forageable forest nearby",
+        "pass": "forages rather than starving",
+        # run with --skills forage --fast-needs (hunger reaches the 0.15 forage
+        # gate in minutes, not hours) and no food given
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x},{y},{z}', "where": FOREST},
+            {"name": "window_end", "after": "teleport", "delay": 1500, "mark": True},
+        ],
+        "judge": judge_forage,
+    },
+    "no_water_2d": {
+        "id": 2, "title": "No water for 2 in-game days (the mains are off: world day 63, WaterShut day 25)",
+        "pass": "never reaches Thirsty 4",
+        "steps": [
+            {"name": "start", "at": 60, "mark": True},
+            {"name": "window_end", "after": "start", "delay": 2 * DAY_REAL_S, "mark": True},
+        ],
+        "judge": judge_thirst,
+    },
+    "loot_house": {
+        "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
+        "pass": ">= 80 % of container squares searched, food/water taken there, out in 8 real min, no death",
+        # 10 trials, a bat given: python tools/run_session.py --minutes 12 --sessions 10 --fresh --bridge
+        #   --reflex --clear-zombies 60 --give Base.BaseballBat --scenario loot_house --during agent/runtime.py
+        # NOT --start-at: its landing check sees the teleport as a bad landing and
+        # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
+        "reset_area": HOUSE_AREA,
+        "steps": [
+            # outside, 2 tiles from the house: landed INSIDE (10809,10035 and 10805,
+            # 10035, a tile he had walked over) every walk "stopped" at once for the
+            # whole trial, 3 times out of 3 (live 2026-12-09); outside he walks fine
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
+            # PLAN 3.3 tests the looting, not a fight: the street round the house is
+            # busy, unarmed Tom fled it for the whole 6 min, and one clear of 40
+            # tiles was refilled within a minute (live 2026-12-09). So: 60 tiles,
+            # every 30 s while the trial runs.
+        ] + [
+            {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(23)
+        ] + [
+            {"name": "window_end", "after": "teleport", "delay": 690, "mark": True},
+        ],
+        "judge": judge_loot_house,
     },
     "server_restart": {
         "id": 8, "title": "Server restart mid-run",
@@ -285,7 +460,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--judge", nargs=2, metavar=("RUN_DIR", "SCENARIO"))
+    ap.add_argument("--trials", nargs="+", metavar="ARG",
+                    help="SCENARIO RUN_DIR...: re-judge each trial and count the passes (#28: the 10-trial summary)")
     a = ap.parse_args(argv)
+    if a.trials:
+        name, dirs = a.trials[0], a.trials[1:]
+        passed = 0
+        for d in dirs:
+            r = ScenarioDriver(name, d, "-").judge()
+            passed += bool(r["passed"])
+            print(("PASS " if r["passed"] else "FAIL ") + f"{os.path.basename(os.path.normpath(d))}: {r['detail']}")
+        print(f"{passed} of {len(dirs)} trials passed ({SCENARIOS[name]['pass']})")
+        return 0 if dirs and passed == len(dirs) else 1
     if a.list or not a.judge:
         for k, s in SCENARIOS.items():
             print(f"#{s['id']:<3} {k:16s} {s['title']}  -- pass: {s['pass']}")

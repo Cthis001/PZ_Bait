@@ -184,6 +184,10 @@ def approach(ctx, x, y, z, within=INTENT_LEG, leg=INTENT_LEG, legs=6):
     return math.hypot(x - m["x"], y - m["y"]) <= within
 
 
+HOME_B_R = 20.0               # tiles: the house just left still comes first within this (#9)
+UP_TRIES = 3                  # walks up to a house's top floor before giving it up (#9)
+
+
 def loot(ctx, tags, max_containers=MAX_CONTAINERS):
     """Search nearby unsearched containers, take what matches `tags`.
     If none are known, walk toward the least-visited direction."""
@@ -196,6 +200,39 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         # regression scenario #13: a building with >= HOT_ZOMBIES zombies
         # around it is not entered -- re-target (the next container) instead
         cands = [c for c in ctx.world.unsearched(ctx.state) if not hot(ctx, c)]
+        # finish the house he is in first (#9 loot trial, live 2026-12-09: 20 of
+        # its 42 container squares searched, then on to the next house, nearest-first)
+        b = ctx.state.get("vision", {}).get("building")
+        indoors = isinstance(b, dict) and b.get("w")
+        if indoors:
+            ctx.world.home_b = b
+        else:
+            # sticky: a step out of a window or door is no reason to start on the
+            # house next door (live: in, out at 80 s, then the neighbours')
+            b = getattr(ctx.world, "home_b", None)
+            m = me(ctx)
+            if b and math.hypot(b["x"] + b["w"] / 2 - m["x"], b["y"] + b["h"] / 2 - m["y"]) > HOME_B_R:
+                b = ctx.world.home_b = None
+        if b:
+            inside = lambda c: b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]
+            cands.sort(key=lambda c: not inside(c))
+        if indoors:
+            # this floor done, a floor above -> up the stairs first (live: the ground
+            # floor only, 22 of 42; the game's path finder takes the stairs)
+            # Up to UP_TRIES walks: live, a zombie on the landing cut the first one
+            # short and he never tried again (64 %, the top floor unsearched).
+            up = b.get("up")
+            tries = getattr(ctx.world, "up_tries", {})
+            if (up and not any(inside(c) for c in cands) and int(me(ctx)["z"]) < up["z"]
+                    and tries.get(b["id"], 0) < UP_TRIES):
+                tries[b["id"]] = tries.get(b["id"], 0) + 1
+                ctx.world.up_tries = tries
+                ctx.log("loot_upstairs", building=b["id"], to=up, attempt=tries[b["id"]])
+                res = yield [{"op": "walk_to", "x": up["x"], "y": up["y"], "z": up["z"]}]
+                if ok(res):
+                    tries[b["id"]] = UP_TRIES       # up: no more walks up for this house
+                    continue
+                return took > 0     # cut short (a zombie, a reflex): the next routine retries
         # the held container first (see world.INTENT_TTL_S): after a flee it
         # is no longer the nearest, and picking the nearest anew doubled him back
         it = ctx.world.intent("container", ctx.state)
@@ -532,6 +569,7 @@ def window_test(ctx):
 def loot_building(ctx):
     yield from tire_test(ctx)           # A/B forcing only (#5)
     yield from window_test(ctx)         # A/B forcing only (#22)
+    yield from _skills.skill_test(ctx)  # A/B forcing only (skill routines)
     yield from fetch_dropped(ctx)       # a weapon a fall dropped first (#59)
     got = yield from loot_bodies(ctx)      # the fresh kills first (#51)
     got = (yield from fetch_weapon(ctx)) or got
@@ -649,6 +687,11 @@ def find_food(ctx):
             there = yield from approach(ctx, c["x"], c["y"], c["z"], within=15)
             if not there:
                 return False            # on the way: the next find_food walks on
+    # FORAGE RATHER THAN STARVE (scenario 10, #37): no food carried and nothing
+    # unsearched within reach (a forest) -- search the ground. find_food outranks
+    # the forage goal itself (hunger x 3 vs FORAGE_U), so the fallback lives here.
+    if "forage" in U.SKILLS and not ctx.world.unsearched(ctx.state):
+        return (yield from _skills.forage(ctx))
     return (yield from loot(ctx, ["Food", "Weapon", "Makeshift"]))   # see find_water
 
 

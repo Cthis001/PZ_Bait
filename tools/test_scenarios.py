@@ -143,6 +143,81 @@ check("#9 judge: dropped junk (even BEFORE the horde step, as live), alive -> PA
 write(d, "agent.jsonl", summaries(T + 1, [100, 50, 0], dead_at=2))
 check("...never dropped, died -> FAIL", not SC.judge_overloaded(d)[0])
 
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}, {"t": T + 1500, "step": "window_end"}])
+cmd = lambda t, seq, op: {"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": op}]}
+ack = lambda t, seq, st: {"t": t, "kind": "ack", "seq": seq, "status": st}
+write(d, "agent.jsonl", summaries(T + 1, [100, 100]) + [cmd(T + 300, 1, "forage"), ack(T + 301, 1, "failed"),
+                                                       cmd(T + 320, 2, "forage"), ack(T + 330, 2, "completed")])
+ok, why = SC.SCENARIOS["forage_starve"]["judge"](d)
+check("#10 judge: a forage completed in the window, alive -> PASS", ok, why)
+write(d, "agent.jsonl", summaries(T + 1, [100, 100]) + [cmd(T + 300, 1, "forage"), ack(T + 301, 1, "failed"),
+                                                       cmd(T + 320, 2, "walk_to"), ack(T + 330, 2, "completed")])
+check("...only a failed forage (a walk completed) -> FAIL", not SC.judge_forage(d)[0], SC.judge_forage(d)[1])
+write(d, "agent.jsonl", summaries(T + 1, [100, 0], dead_at=1) + [cmd(T + 320, 2, "forage"), ack(T + 330, 2, "completed")])
+check("...died (T+11) before the first pick-up -> FAIL", not SC.judge_forage(d)[0], SC.judge_forage(d)[1])
+
+d = tempfile.mkdtemp()
+th = lambda t0, ts, dead_at=None: [{"t": t0 + i * 60, "kind": "summary", "hp": 100, "stats": {"thirst": x},
+                                    "dead": dead_at is not None and i >= dead_at} for i, x in enumerate(ts)]
+write(d, "scenario.jsonl", [{"t": T, "step": "start"}, {"t": T + 7200, "step": "window_end"}])
+write(d, "agent.jsonl", th(T + 1, [0.0, 0.3, 0.71, 0.2]))
+check("#2 judge: thirst peaked 0.71 (Thirsty 3), alive -> PASS", SC.judge_thirst(d)[0], SC.judge_thirst(d)[1])
+write(d, "agent.jsonl", th(T + 1, [0.0, 0.5, 0.85, 0.2]))
+check("...thirst 0.85 (Thirsty 4) -> FAIL", not SC.judge_thirst(d)[0])
+write(d, "scenario.jsonl", [{"t": T, "step": "start"}])
+check("...the run ended before the two days -> FAIL, said so", "never ran out" in SC.judge_thirst(d)[1])
+
+d = tempfile.mkdtemp()
+write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}])
+HX, HY = SC.HOUSE[0] - 5, SC.HOUSE[1] - 3
+B6 = {"id": f"{HX},{HY}", "rooms": 6, "x": HX, "y": HY, "w": 10, "h": 10, "containers": 12, "squares": 5}
+lh = lambda t, b, indoors, hour, carry: {"t": t, "kind": "summary", "hp": 100, "dead": False, "building": b,
+                                         "indoors": indoors, "hour": hour, "carry": carry}
+c0, c1 = {"food": 0, "water": 0, "weapon": False}, {"food": 2, "water": 0, "weapon": True}
+def srch(t, x, status="completed", seq=None):
+    seq = seq or int(t * 10)
+    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "search_container", "x": x, "y": HY + 5, "z": 0}]},
+            {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
+def take(t, x, status="completed", tags=("Food",)):
+    seq = int(t * 10) + 7
+    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "take_items", "x": x, "y": HY + 5, "z": 0,
+                                                              "filter": {"tags": list(tags)}}]},
+            {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
+def trial(n_ok, out_hour=10.15, carry=c1, out=True, extra=()):
+    ev = [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6, True, 10.05, c0)]
+    for k in range(n_ok):
+        ev += srch(T + 20 + k * 5, HX + 1 + k)
+    if carry is c1:
+        ev += take(T + 45, HX + 1)
+    ev += list(extra) + [lh(T + 60, B6, True, 10.10, carry)]
+    if out:
+        ev.append(lh(T + 70, None, False, out_hour, carry))
+    write(d, "agent.jsonl", ev)
+    return SC.judge_loot_house(d)
+ok, why = trial(4)
+check("loot_house judge: 4 of 5 container squares searched, food + weapon taken, out 55 s after going in -> PASS", ok, why)
+ok, why = trial(3, extra=srch(T + 50, HX + 1) + srch(T + 52, HX + 50) + srch(T + 54, HX + 4, "failed"))
+check("...3 of 5 (a repeat, one outside the footprint and a failed one don't count) -> FAIL", not ok and "3 of 5" in why, why)
+ok, why = trial(4, extra=[lh(T + 600, B6, True, 11.0, c1)])
+check("...still in the house 9.75 real min after going in (a later summary there) -> FAIL", not ok, why)
+ok, why = trial(4, carry=c0, extra=take(T + 46, HX + 2, "failed") + take(T + 48, HX + 50))
+check("...took nothing in the house (a failed take, one next door) -> FAIL", not ok and "nothing" in why, why)
+ok, why = trial(5, out=False)
+check("...never came out -> FAIL, said so", not ok and "never came out" in why, why)
+save = tempfile.mkdtemp()
+for cx, cy in ((1349, 1253), (1350, 1254), (1352, 1255), (1353, 1254), (1350, 1258)):
+    os.makedirs(os.path.join(save, "map", str(cx)), exist_ok=True)
+    open(os.path.join(save, "map", str(cx), f"{cy}.bin"), "wb").write(b"x")
+bk = os.path.join(save, "bk")
+k = SC.reset_area(save, SC.HOUSE_AREA, bk)
+check("reset_area: the house's chunks and one round it moved aside (3), the rest left (2)",
+      k == 3 and sorted(os.listdir(bk)) == ["1349_1253.bin", "1350_1254.bin", "1352_1255.bin"]
+      and os.path.exists(os.path.join(save, "map", "1353", "1254.bin")), str(k))
+check("loot_house scenario resets HOUSE_AREA and lands mid-tile", SC.SCENARIOS["loot_house"].get("reset_area") == SC.HOUSE_AREA
+      and "{x}.5" in SC.SCENARIOS["loot_house"]["steps"][0]["server"]
+      and SC.SCENARIOS["loot_house"]["steps"][0]["where"] == SC.HOUSE_DOORSTEP)
+
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()
 write(d, "scenario.jsonl", [{"t": T, "step": "load"}])
