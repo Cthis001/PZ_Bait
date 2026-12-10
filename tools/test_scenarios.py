@@ -170,18 +170,19 @@ check("...the run ended before the two days -> FAIL, said so", "never ran out" i
 
 d = tempfile.mkdtemp()
 write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}])
-B6 = {"id": "100,200", "rooms": 6, "x": 100, "y": 200, "w": 10, "h": 10, "containers": 12, "squares": 5}
+HX, HY = SC.HOUSE[0] - 5, SC.HOUSE[1] - 3
+B6 = {"id": f"{HX},{HY}", "rooms": 6, "x": HX, "y": HY, "w": 10, "h": 10, "containers": 12, "squares": 5}
 lh = lambda t, b, indoors, hour, carry: {"t": t, "kind": "summary", "hp": 100, "dead": False, "building": b,
                                          "indoors": indoors, "hour": hour, "carry": carry}
 c0, c1 = {"food": 0, "water": 0, "weapon": False}, {"food": 2, "water": 0, "weapon": True}
 def srch(t, x, status="completed", seq=None):
     seq = seq or int(t * 10)
-    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "search_container", "x": x, "y": 205, "z": 0}]},
+    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "search_container", "x": x, "y": HY + 5, "z": 0}]},
             {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
 def trial(n_ok, out_hour=10.15, carry=c1, out=True, extra=()):
     ev = [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6, True, 10.05, c0)]
     for k in range(n_ok):
-        ev += srch(T + 20 + k * 5, 101 + k)
+        ev += srch(T + 20 + k * 5, HX + 1 + k)
     ev += list(extra) + [lh(T + 60, B6, True, 10.10, carry)]
     if out:
         ev.append(lh(T + 70, None, False, out_hour, carry))
@@ -189,7 +190,7 @@ def trial(n_ok, out_hour=10.15, carry=c1, out=True, extra=()):
     return SC.judge_loot_house(d)
 ok, why = trial(4)
 check("loot_house judge: 4 of 5 container squares searched, food + weapon taken, out 6 in-game min after going in -> PASS", ok, why)
-ok, why = trial(3, extra=srch(T + 50, 101) + srch(T + 52, 150) + srch(T + 54, 104, "failed"))
+ok, why = trial(3, extra=srch(T + 50, HX + 1) + srch(T + 52, HX + 50) + srch(T + 54, HX + 4, "failed"))
 check("...3 of 5 (a repeat, one outside the footprint and a failed one don't count) -> FAIL", not ok and "3 of 5" in why, why)
 ok, why = trial(4, out_hour=10.25)
 check("...out after 15 in-game min -> FAIL", not ok, why)

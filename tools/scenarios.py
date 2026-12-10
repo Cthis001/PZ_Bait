@@ -202,9 +202,14 @@ def judge_loot_house(run_dir):
     if t0 is None:
         return False, "setup step 'teleport' never ran"
     s = _summaries(run_dir, t0)
-    inside = [e for e in s if isinstance(e.get("building"), dict)]
+    # the test house only: the summaries just after the mark are still from
+    # before the teleport took (live: the start house in Rosewood was judged)
+    hx, hy = HOUSE[0], HOUSE[1]
+    inside = [e for e in s if isinstance(e.get("building"), dict)
+              and e["building"]["x"] <= hx < e["building"]["x"] + e["building"]["w"]
+              and e["building"]["y"] <= hy < e["building"]["y"] + e["building"]["h"]]
     if not inside:
-        return False, "never inside a building after the teleport"
+        return False, f"never inside the test house at {hx},{hy} after the teleport"
     b = inside[0]["building"]
     bid = b["id"]
     sq_total = max(e["building"].get("squares", 0) for e in inside if e["building"]["id"] == bid)
@@ -305,7 +310,9 @@ SCENARIOS = {
         "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
         "pass": ">= 80 % of containers searched, food/water/weapon taken, out in 8 in-game min, no death",
         # 10 trials, unarmed, nothing given: python tools/run_session.py --minutes 6 --sessions 10 --fresh
-        #   --start-at rosewood --bridge --reflex --clear-zombies 60 --scenario loot_house --during agent/runtime.py
+        #   --bridge --reflex --scenario loot_house --during agent/runtime.py
+        # NOT --start-at: its landing check sees the teleport as a bad landing and
+        # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
         "reset_area": HOUSE_AREA,
         "steps": [
             # the middle of the tile: at the corner (live trial 1) every walk stopped at once
