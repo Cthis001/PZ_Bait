@@ -20,7 +20,7 @@ _DEF = { getID = function() return 4242 end, getRooms = function() return _list(
     getX2 = function() return __X + 4 end, getY2 = function() return __Y + 3 end,
     getW = function() return 4 end, getH = function() return 3 end }
 _BLD = { getDef = function() return _DEF end }
-function _cont(explored) return { getContainer = function() return { isExplored = function() return explored end } end } end
+function _cont() return { getContainer = function() return {} end } end
 _HSQ = {}
 function _hsq(x, y, z, room, objs)
     local o = objs or {}
@@ -51,9 +51,9 @@ h.check("registered as ZBB.State.EXTRA_VISION.building", L.eval("ZBB.State.EXTRA
 js = L.eval(f"ZBB.Building.vision(_PLAYER, _HSQ['{X},{Y},0'])")
 b = json.loads(js)
 h.check("rooms 3 (both floors), with their names", b["rooms"] == 3 and b["room_names"] == ["kitchen", "bedroom", "attic"], js)
-h.check("containers 5 inside rooms on both floors (the yard bin and the chair not counted), 2 searched",
-        b["containers"] == 5 and b["searched"] == 2, js)
-h.check("id and footprint from the BuildingDef", b["id"] == "4242" and (b["x"], b["y"], b["w"], b["h"]) == (X, Y, 4, 3), js)
+h.check("containers 5 inside rooms on both floors (the yard bin and the chair not counted), on 4 squares",
+        b["containers"] == 5 and b["squares"] == 4, js)
+h.check("id 'x,y' and footprint from the BuildingDef", b["id"] == f"{X},{Y}" and (b["x"], b["y"], b["w"], b["h"]) == (X, Y, 4, 3), js)
 h.check("outdoors / no building -> null", L.eval("ZBB.Building.vision(_PLAYER, { getBuilding = function() return nil end })") == "null")
 L.execute(f"_HSQ['{X + 1},{Y},0'] = nil")
 js2 = L.eval(f"ZBB.Building.vision(_PLAYER, _HSQ['{X},{Y},0'])")

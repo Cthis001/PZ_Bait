@@ -170,22 +170,44 @@ check("...the run ended before the two days -> FAIL, said so", "never ran out" i
 
 d = tempfile.mkdtemp()
 write(d, "scenario.jsonl", [{"t": T, "step": "teleport"}])
-B6 = lambda srch: {"id": "77", "rooms": 6, "containers": 10, "searched": srch}
+B6 = {"id": "100,200", "rooms": 6, "x": 100, "y": 200, "w": 10, "h": 10, "containers": 12, "squares": 5}
 lh = lambda t, b, indoors, hour, carry: {"t": t, "kind": "summary", "hp": 100, "dead": False, "building": b,
                                          "indoors": indoors, "hour": hour, "carry": carry}
 c0, c1 = {"food": 0, "water": 0, "weapon": False}, {"food": 2, "water": 0, "weapon": True}
-write(d, "agent.jsonl", [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6(1), True, 10.05, c0),
-                         lh(T + 60, B6(9), True, 10.10, c1), lh(T + 70, None, False, 10.15, c1)])
-ok, why = SC.judge_loot_house(d)
-check("loot_house judge: 9/10 searched, food + weapon taken, out 6 in-game min after going in -> PASS", ok, why)
-write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(7), True, 10.1, c1), lh(T + 70, None, False, 10.15, c1)])
-check("...7/10 searched -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
-write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(9), True, 10.1, c1), lh(T + 70, None, False, 10.25, c1)])
-check("...out after 15 in-game min -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
-write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(9), True, 10.1, c0), lh(T + 70, None, False, 10.12, c0)])
-check("...took nothing -> FAIL", not SC.judge_loot_house(d)[0], SC.judge_loot_house(d)[1])
-write(d, "agent.jsonl", [lh(T + 15, B6(1), True, 10.0, c0), lh(T + 60, B6(10), True, 10.1, c1)])
-check("...never came out -> FAIL, said so", "never came out" in SC.judge_loot_house(d)[1])
+def srch(t, x, status="completed", seq=None):
+    seq = seq or int(t * 10)
+    return [{"t": t, "kind": "cmd", "seq": seq, "actions": [{"op": "search_container", "x": x, "y": 205, "z": 0}]},
+            {"t": t + 1, "kind": "ack", "seq": seq, "status": status}]
+def trial(n_ok, out_hour=10.15, carry=c1, out=True, extra=()):
+    ev = [lh(T + 5, None, False, 10.0, c0), lh(T + 15, B6, True, 10.05, c0)]
+    for k in range(n_ok):
+        ev += srch(T + 20 + k * 5, 101 + k)
+    ev += list(extra) + [lh(T + 60, B6, True, 10.10, carry)]
+    if out:
+        ev.append(lh(T + 70, None, False, out_hour, carry))
+    write(d, "agent.jsonl", ev)
+    return SC.judge_loot_house(d)
+ok, why = trial(4)
+check("loot_house judge: 4 of 5 container squares searched, food + weapon taken, out 6 in-game min after going in -> PASS", ok, why)
+ok, why = trial(3, extra=srch(T + 50, 101) + srch(T + 52, 150) + srch(T + 54, 104, "failed"))
+check("...3 of 5 (a repeat, one outside the footprint and a failed one don't count) -> FAIL", not ok and "3 of 5" in why, why)
+ok, why = trial(4, out_hour=10.25)
+check("...out after 15 in-game min -> FAIL", not ok, why)
+ok, why = trial(4, carry=c0)
+check("...took nothing -> FAIL", not ok, why)
+ok, why = trial(5, out=False)
+check("...never came out -> FAIL, said so", not ok and "never came out" in why, why)
+save = tempfile.mkdtemp()
+for cx, cy in ((1349, 1253), (1350, 1254), (1352, 1255), (1353, 1254), (1350, 1258)):
+    os.makedirs(os.path.join(save, "map", str(cx)), exist_ok=True)
+    open(os.path.join(save, "map", str(cx), f"{cy}.bin"), "wb").write(b"x")
+bk = os.path.join(save, "bk")
+k = SC.reset_area(save, SC.HOUSE_AREA, bk)
+check("reset_area: the house's chunks and one round it moved aside (3), the rest left (2)",
+      k == 3 and sorted(os.listdir(bk)) == ["1349_1253.bin", "1350_1254.bin", "1352_1255.bin"]
+      and os.path.exists(os.path.join(save, "map", "1353", "1254.bin")), str(k))
+check("loot_house scenario resets HOUSE_AREA and lands mid-tile", SC.SCENARIOS["loot_house"].get("reset_area") == SC.HOUSE_AREA
+      and "{x}.5" in SC.SCENARIOS["loot_house"]["steps"][0]["server"])
 
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()

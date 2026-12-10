@@ -1109,14 +1109,29 @@ def main(argv=None):
             ap.error("--farming-speed: 0.1 to 100")
         # crops grow X times faster; a seeded carrot is ripe within a sprint at 100
         restores.append(sandbox_patch(args.server, "FarmingSpeedNew", args.farming_speed))
+    reset = None
+    if args.scenario:
+        sys.path.insert(0, os.path.join(HERE, "tools"))
+        import scenarios as _sc
+        area = _sc.SCENARIOS[args.scenario].get("reset_area")
+        if area:
+            def reset(n):
+                # the loot trial (#9): the same full house every trial
+                k = _sc.reset_area(os.path.join(ZHOME, "Saves", "Multiplayer", args.server), area,
+                                   os.path.join(RUNS, f"{stamp}_reset", f"s{n}"))
+                log(f"scenario reset: {k} saved map chunks over {area} moved aside; the server rebuilds them")
     try:
         if args.fresh:
             fresh_player(args.server, args.user)
+        if reset:
+            reset(1)
         server.start()
         for n in range(1, args.sessions + 1):
             if args.fresh and n > 1:
                 server.stop()
                 fresh_player(args.server, args.user)
+                if reset:
+                    reset(n)
                 server.start()
             run_id = f"{stamp}_s{n}"
             run_dir = os.path.join(RUNS, run_id)

@@ -164,17 +164,39 @@ def judge_thirst(run_dir):
 
 
 # 6-ROOM TEST HOUSE (#26, user 2026-12-09: "check out the house at
-# 10809x10035"). Rooms and containers are read live from vision.building
-# (ZBB_Building.lua) and logged in every agent summary; the judge takes them
-# from there, so the record below is what the first trials measured.
+# 10809x10035"). Measured live (vision.building, ZBB_Building.lua): footprint
+# 10801,10032 13 x 11, 17 room defs (livingroom, kitchen, diningroom, laundry,
+# 2 bedrooms, 2 bathrooms, plus halls, closets and empties), 49 containers.
+# The judge reads the counts from the run, so a map change shows up there.
 HOUSE = (10809, 10035, 0)
+HOUSE_AREA = (10801, 10032, 10814, 10043)   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 in-game min
+
+
+def reset_area(save_dir, area, backup_dir):
+    """With the server STOPPED: move the saved map chunks (map/X/Y.bin, 8 x 8
+    tiles) over area, plus one chunk round it, out of the save. The server
+    rebuilds a missing chunk from the map files, loot rolled afresh, so every
+    loot trial meets the same full house (the world persists across --fresh,
+    and Tom empties it on trial 1). The moved files are kept in backup_dir."""
+    import shutil
+    x0, y0, x1, y1 = area
+    moved = 0
+    for cx in range(x0 // 8 - 1, x1 // 8 + 2):
+        for cy in range(y0 // 8 - 1, y1 // 8 + 2):
+            src = os.path.join(save_dir, "map", str(cx), f"{cy}.bin")
+            if os.path.exists(src):
+                os.makedirs(backup_dir, exist_ok=True)
+                shutil.move(src, os.path.join(backup_dir, f"{cx}_{cy}.bin"))
+                moved += 1
+    return moved
 
 
 def judge_loot_house(run_dir):
     """#9 / PLAN 3.3, one trial: in the house, searches >= 80 % of its
-    containers, takes food, water or a weapon, comes out within 8 in-game
-    minutes of going in, no death."""
+    container squares (search_container ops completed inside the footprint),
+    takes food, water or a weapon, comes out within 8 in-game minutes of going
+    in, no death."""
     marks = _marks(run_dir)
     t0 = _mark_t(marks, "teleport")
     if t0 is None:
@@ -183,15 +205,21 @@ def judge_loot_house(run_dir):
     inside = [e for e in s if isinstance(e.get("building"), dict)]
     if not inside:
         return False, "never inside a building after the teleport"
-    bid = inside[0]["building"]["id"]
-    home = [e for e in s if isinstance(e.get("building"), dict) and e["building"]["id"] == bid]
-    b = max(home, key=lambda e: e["building"].get("searched", 0))["building"]
-    frac = b["searched"] / b["containers"] if b.get("containers") else 0.0
-    t_in = home[0]["t"]
+    b = inside[0]["building"]
+    bid = b["id"]
+    sq_total = max(e["building"].get("squares", 0) for e in inside if e["building"]["id"] == bid)
+    t_in = inside[0]["t"]
     out = next((e for e in s if e["t"] > t_in and e.get("indoors") is False), None)
+    t_out = out["t"] if out else 1e12
+    ev = [e for e in _ev(run_dir, "agent.jsonl") if t0 <= e.get("t", 0) <= t_out]
+    asked = {e["seq"]: (a["x"], a["y"], a.get("z", 0)) for e in ev if e.get("kind") == "cmd"
+             for a in e.get("actions", []) if a.get("op") == "search_container"
+             and b["x"] <= a.get("x", -1) < b["x"] + b["w"] and b["y"] <= a.get("y", -1) < b["y"] + b["h"]}
+    done = {asked[e["seq"]] for e in ev if e.get("kind") == "ack" and e.get("seq") in asked and e.get("status") == "completed"}
+    frac = len(done) / sq_total if sq_total else 0.0
     exit_min = None
-    if out is not None and out.get("hour") is not None and home[0].get("hour") is not None:
-        exit_min = ((out["hour"] - home[0]["hour"]) % 24) * 60
+    if out is not None and out.get("hour") is not None and inside[0].get("hour") is not None:
+        exit_min = ((out["hour"] - inside[0]["hour"]) % 24) * 60
     c0 = (s[0].get("carry") or {}) if s else {}
     c1 = ((out or s[-1]).get("carry") or {})
     took = [k for k in ("food", "water") if c1.get(k, 0) > c0.get(k, 0)] + (
@@ -200,7 +228,7 @@ def judge_loot_house(run_dir):
     ok = (frac >= LOOT_SEARCHED and bool(took) and exit_min is not None and exit_min <= LOOT_EXIT_MIN and not died)
     exit_txt = (f"out after {exit_min:.0f} in-game min ({out['t'] - t_in:.0f} s real)" if exit_min is not None
                 else "never came out")
-    return ok, (f"house {bid}: {b.get('rooms')} rooms, searched {b['searched']}/{b['containers']} ({frac:.0%}); "
+    return ok, (f"house {bid}: {b.get('rooms')} rooms, searched {len(done)} of {sq_total} container squares ({frac:.0%}); "
                 f"took {took or 'nothing'}; {exit_txt}; died={died}")
 
 
@@ -276,10 +304,12 @@ SCENARIOS = {
     "loot_house": {
         "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
         "pass": ">= 80 % of containers searched, food/water/weapon taken, out in 8 in-game min, no death",
-        # run 10 sessions, nothing given: python tools/run_session.py --minutes 6 --sessions 10 --fresh
-        #   --bridge --reflex --clear-zombies 60 --scenario loot_house --during agent/runtime.py
+        # 10 trials, unarmed, nothing given: python tools/run_session.py --minutes 6 --sessions 10 --fresh
+        #   --start-at rosewood --bridge --reflex --clear-zombies 60 --scenario loot_house --during agent/runtime.py
+        "reset_area": HOUSE_AREA,
         "steps": [
-            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x},{y},{z}', "where": HOUSE},
+            # the middle of the tile: at the corner (live trial 1) every walk stopped at once
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE},
             {"name": "window_end", "after": "teleport", "delay": 330, "mark": True},
         ],
         "judge": judge_loot_house,

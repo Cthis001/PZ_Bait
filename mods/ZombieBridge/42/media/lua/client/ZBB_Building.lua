@@ -10,8 +10,12 @@
 -- are not the house's.
 --
 --   vision.building   null outdoors / outside any building, else
---   {"id", "rooms", "room_names", "x", "y", "w", "h", "containers", "searched"}
---   (searched = ItemContainer:isExplored(); recounted at most every 5 s)
+--   {"id", "rooms", "room_names", "x", "y", "w", "h", "containers", "squares"}
+--   id = "x,y" of the footprint; squares = squares holding a container (one
+--   search_container op searches a square); recounted at most every 5 s.
+--   Not ItemContainer:isExplored(): live (loot trial 1, 2026-12-09) 44 of 49
+--   were "explored" 10 s after Tom arrived -- the server rolls the loot when
+--   the chunk loads, so it says nothing about what Tom looked in.
 -- ===================================================================
 ZBB = ZBB or {}
 ZBB.Building = ZBB.Building or {}
@@ -33,7 +37,7 @@ function B.scan(def)
         if z < z0 then z0 = z end
         if z > z1 then z1 = z end
     end
-    local n, searched = 0, 0
+    local n, squares = 0, 0
     local cell = getCell()
     for z = z0, z1 do
         for x = def:getX(), def:getX2() - 1 do
@@ -41,18 +45,17 @@ function B.scan(def)
                 local sq = cell:getGridSquare(x, y, z)
                 if sq and sq:getRoom() then
                     local objs = sq:getObjects()
+                    local here = 0
                     for i = 0, objs:size() - 1 do
-                        local c = objs:get(i):getContainer()
-                        if c then
-                            n = n + 1
-                            if c:isExplored() then searched = searched + 1 end
-                        end
+                        if objs:get(i):getContainer() then here = here + 1 end
                     end
+                    n = n + here
+                    if here > 0 then squares = squares + 1 end
                 end
             end
         end
     end
-    return names, n, searched
+    return names, n, squares
 end
 
 function B.vision(p, sq)
@@ -60,12 +63,12 @@ function B.vision(p, sq)
     local def = b and b:getDef()
     if not def then return "null" end
     local now = getTimestampMs()
-    local id = tostring(def:getID())
+    local id = def:getX() .. "," .. def:getY()
     if not (B.cache and B.cache.id == id and now - B.cache.t < B.TTL_MS) then
         local names, n, s = B.scan(def)
         B.cache = { id = id, t = now, json = string.format(
-            '{"id":"%s","rooms":%d,"room_names":[%s],"x":%d,"y":%d,"w":%d,"h":%d,"containers":%d,"searched":%d}',
-            word(id), #names, table.concat(names, ","), def:getX(), def:getY(), def:getW(), def:getH(), n, s) }
+            '{"id":"%s","rooms":%d,"room_names":[%s],"x":%d,"y":%d,"w":%d,"h":%d,"containers":%d,"squares":%d}',
+            id, #names, table.concat(names, ","), def:getX(), def:getY(), def:getW(), def:getH(), n, s) }
     end
     return B.cache.json
 end
