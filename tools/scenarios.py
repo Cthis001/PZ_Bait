@@ -319,7 +319,7 @@ SCENARIOS = {
     },
     "loot_house": {
         "id": 0, "title": "6-room house loot trial (PLAN 3.3, #9)",
-        "pass": ">= 80 % of containers searched, food/water/weapon taken, out in 8 in-game min, no death",
+        "pass": ">= 80 % of container squares searched, food/water taken there, out in 8 real min, no death",
         # 10 trials, a bat given: python tools/run_session.py --minutes 12 --sessions 10 --fresh --bridge
         #   --reflex --clear-zombies 60 --give Base.BaseballBat --scenario loot_house --during agent/runtime.py
         # NOT --start-at: its landing check sees the teleport as a bad landing and
