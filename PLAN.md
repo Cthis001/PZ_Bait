@@ -406,10 +406,10 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
 
 - ✅ **3.1 Process skeleton + config + logging** ∥ — Success: tails state, structured JSONL, clean shutdown · **S**.
 - 🟡 **3.2 World model** — Deps: 3.1, 2.2 · Success: **rebuilds a consistent map across a reconnect; ≥ 95 % of searched containers correctly marked** · **M**. · **Status:** `agent/world.py` built (containers seen/searched, visited cells, danger, fences), saved to `world.json`. Reconnect test not yet run.
-- 🟡 **3.3 Tactical executor (behaviour trees)** — Deps: 3.2, 2.4 · **[CP]** · Success: **`loot_building` on a 6‑room house: enters, searches ≥ 80 % of containers, takes food/water/weapons, exits, ≤ 8 in‑game minutes, 0 deaths over 10 trials** · **L**. · **Status:** routine built; trial not yet run (needs a fixed test house) (#9).
-  - ⬜ **3.3a** Pick a fixed 6‑room test house (map coordinates, room and container count recorded in `tools/scenarios.py`) · **S** · #9
-  - ⬜ **3.3b** A `loot_house` scenario: teleport to the door, run `loot_building`, judge containers searched %, food/water/weapons taken, exit time in in‑game minutes, deaths · **S** · #9
-  - ⬜ **3.3c** A 10‑trial summary (pass count against the criterion above), re‑judgeable offline from the run logs · **S** · #9
+- 🟡 **3.3 Tactical executor (behaviour trees)** — Deps: 3.2, 2.4 · **[CP]** · Success: **`loot_building` on a 6‑room house: enters, searches ≥ 80 % of containers, takes food/water/weapons, exits, ≤ 8 in‑game minutes, 0 deaths over 10 trials** · **L**. · **Status:** 6 of 10 trials passed (2026-12-10, house 10801,10032; time read as 8 real minutes per the user): 83–90 % searched, food and water taken, out in 3–5 min, no deaths; fails: started on a neighbour's house (2), left at 69 %, never came out (#9).
+  - ✅ **3.3a** Pick a fixed 6‑room test house (map coordinates, room and container count recorded in `tools/scenarios.py`) · **S** · #9
+  - ✅ **3.3b** A `loot_house` scenario: teleport to the door, run `loot_building`, judge containers searched %, food/water/weapons taken, exit time in in‑game minutes, deaths · **S** · #9
+  - ✅ **3.3c** A 10‑trial summary (pass count against the criterion above), re‑judgeable offline from the run logs · **S** · #9
 - 🟡 **3.4 Utility‑AI goal selector (LLM‑free baseline)** — Deps: 3.2 · **[CP]** · Success: **survives ≥ 3 in‑game days unattended in SP, 8/10 runs, with no LLM running at all** · **M** · *The safety net everything else falls back to.* · **Status:** 9‑goal selector built and running live; the 3‑day, 8‑of‑10 criterion is not yet measured (#8).
   - ⬜ **3.4a** Start a run at any of the 10 Muldraugh panel points from the harness (`--start-at` with a panel index), so M3 is measured on the panel · **S** · #8
   - ⬜ **3.4b** Per‑run verdict in `gate_report`: in‑game days survived, death rate against D6 (≤ 1 per 30 real minutes, spawn deaths excluded) · **S** · #8
@@ -417,9 +417,9 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
   - ⬜ **3.4d** Unattended reliability for 3‑real‑hour runs: respawn, reconnect and harness restarts without a person (the soak‑5 respawn bug is the model) · **M** · #8
 - ⬜ **3.9 Regression scenarios 1–17** *(added v2.1: M3 requires them, but v2.0 had no task to build them)* — Deps: 3.4 · Success: **every scenario in `SCORING_TEMPLATE.md` Part 4 that M3 needs has a setup and a log‑only judge in `tools/scenarios.py`, and passes live** · **L** · **Status:** 1, 4, 8, 9 built (9 passed live); 12, 13 offline‑tested in the agent; 15–17 in `stuck.py`.
   - ⬜ **3.9a** Scenario 1 in a real corridor (a fixed building), and live passes of 4 (`night_open`) and 8 (`server_restart`) · **M**
-  - ⬜ **3.9b** Scenario 2: no water source for 2 in‑game days (a water‑free area or shut‑off water) · **M**
+  - ✅ **3.9b** Scenario 2: no water source for 2 in‑game days (a water‑free area or shut‑off water) · **M**
   - ⬜ **3.9c** Scenarios 3 and 5 (broken leg, bitten): find a server‑side way to apply the injury, since a client‑side change is rejected by anti‑cheat · **M**
-  - ⬜ **3.9d** Scenario 10 (forage instead of starving), after 2.4c · **S**
+  - ✅ **3.9d** Scenario 10 (forage instead of starving), after 2.4c · **S**
   - ⬜ **3.9e** Scenarios 11 and 14 (rural route and rural loot preferred): needs the agent to make route and loot‑site choices · **L**
   - ⬜ **3.9f** Live judges for 12 and 13 (offline‑tested only) · **S**
   - *Scenarios 6 and 7 are P4 (chat and geofence) and stay with 3.7 / 3.8.*

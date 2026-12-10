@@ -2489,7 +2489,13 @@ zombie's square, boxed in -> `no_route`, adjacent, plain walk unchanged);
 
 ## Not yet measured against PLAN
 
-- **3.3:** `loot_building` on a 6-room house, with ≥ 80 % of containers searched, ≤ 8 in-game
-  minutes and 0 deaths over 10 trials. That needs a fixed test house.
+- **3.3:** measured 2026-12-10, **6 of 10** (`tools/scenarios.py --trials loot_house
+  learning/runs/20261209_212545_s*`). House 10801,10032 (the user's 10809,10035): 2 floors, 17
+  room defs, 42 container squares. Time read as 8 REAL minutes (the user: unspecified times are
+  real time). Passes: 83-90 % searched, food and water taken, out in 3-5 min, no deaths. Fails:
+  started on a neighbour's house (2), left after a fight at 69 %, never came out (1).
+  Loot changes behind it: the house he is in (or just stepped out of, within 20 tiles) comes
+  first; once a floor is done he walks up the stairs (`vision.building.up`, 3 tries); explore
+  targets are at street level.
 - **3.4:** survive ≥ 3 in-game days unattended, 8 of 10 runs. At `DayLength=3` that's 3 real
   hours per run. The runs so far are 20 minutes, about 8 in-game hours.
