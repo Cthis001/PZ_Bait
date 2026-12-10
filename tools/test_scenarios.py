@@ -216,7 +216,7 @@ check("reset_area: the house's chunks and one round it moved aside (3), the rest
       and os.path.exists(os.path.join(save, "map", "1353", "1254.bin")), str(k))
 check("loot_house scenario resets HOUSE_AREA and lands mid-tile", SC.SCENARIOS["loot_house"].get("reset_area") == SC.HOUSE_AREA
       and "{x}.5" in SC.SCENARIOS["loot_house"]["steps"][0]["server"]
-      and SC.SCENARIOS["loot_house"]["steps"][0]["where"] == SC.HOUSE_INSIDE)
+      and SC.SCENARIOS["loot_house"]["steps"][0]["where"] == SC.HOUSE_DOORSTEP)
 
 # re-judging writes scenario_result.json
 d = tempfile.mkdtemp()

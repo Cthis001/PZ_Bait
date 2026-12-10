@@ -170,7 +170,7 @@ def judge_thirst(run_dir):
 # The judge reads the counts from the run, so a map change shows up there.
 HOUSE = (10809, 10035, 0)
 HOUSE_AREA = (10801, 10032, 10814, 10043)
-HOUSE_INSIDE = (10805, 10035, 0)                   # a floor tile Tom stood on in the live trials   # x0, y0, x1, y1: the chunks reset before each trial
+HOUSE_DOORSTEP = (10807, 10044, 0)                 # outside, just south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 minutes
 # Real minutes (user, 2026-12-09: "read all unspecified times as real world
 # times with the gaming running at standard speed"); the in-game figure is logged.
@@ -326,11 +326,10 @@ SCENARIOS = {
         # moves Tom to another house (live 2026-12-09, both trials judged elsewhere)
         "reset_area": HOUSE_AREA,
         "steps": [
-            # inside, on a floor tile he walked over in the live trials. At 10809,10035
-            # itself every walk stopped at once (furniture?); from the doorstep south
-            # the nearest containers were the NEIGHBOURS' and he looted those first
-            # (live 2026-12-09)
-            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_INSIDE},
+            # outside, 2 tiles from the house: landed INSIDE (10809,10035 and 10805,
+            # 10035, a tile he had walked over) every walk "stopped" at once for the
+            # whole trial, 3 times out of 3 (live 2026-12-09); outside he walks fine
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
             # PLAN 3.3 tests the looting, not a fight: the street round the house is
             # busy, unarmed Tom fled it for the whole 6 min, and one clear of 40
             # tiles was refilled within a minute (live 2026-12-09). So: 60 tiles,

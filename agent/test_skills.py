@@ -327,6 +327,18 @@ check("in a house -> its own containers before a nearer one outside it", isinsta
 st3 = state(containers=cs)
 a = loot_first(st3)
 check("...outdoors (no building) -> nearest first, as before", isinstance(a, list) and a[0].get("x") == 102, str(a))
+ctx7 = R.Ctx(None)
+ctx7.state = st3
+import world as Wm4
+ctx7.world = Wm4.World()
+ctx7.world.observe(st3)
+ctx7.world.home_b = st2["vision"]["building"]
+a = next(R.loot(ctx7, R.LOOT_TAGS))
+check("...stepped out of the house just now (within 20) -> still its containers first", a[0].get("x") == 110, str(a))
+ctx7.world.clear_intent("container")        # the walk the first ask set
+ctx7.world.home_b = dict(st2["vision"]["building"], x=300, y=300)
+a = next(R.loot(ctx7, R.LOOT_TAGS))
+check("...a house left far behind -> forgotten, nearest first", a[0].get("x") == 102 and ctx7.world.home_b is None, str(a))
 st4 = state(containers=[cs[0]])
 st4["vision"]["building"] = dict(st2["vision"]["building"], up={"x": 108, "y": 199, "z": 1})
 a = loot_first(st4)

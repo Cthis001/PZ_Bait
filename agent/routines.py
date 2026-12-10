@@ -184,6 +184,7 @@ def approach(ctx, x, y, z, within=INTENT_LEG, leg=INTENT_LEG, legs=6):
     return math.hypot(x - m["x"], y - m["y"]) <= within
 
 
+HOME_B_R = 20.0               # tiles: the house just left still comes first within this (#9)
 UP_TRIES = 3                  # walks up to a house's top floor before giving it up (#9)
 
 
@@ -202,9 +203,20 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         # finish the house he is in first (#9 loot trial, live 2026-12-09: 20 of
         # its 42 container squares searched, then on to the next house, nearest-first)
         b = ctx.state.get("vision", {}).get("building")
-        if isinstance(b, dict) and b.get("w"):
+        indoors = isinstance(b, dict) and b.get("w")
+        if indoors:
+            ctx.world.home_b = b
+        else:
+            # sticky: a step out of a window or door is no reason to start on the
+            # house next door (live: in, out at 80 s, then the neighbours')
+            b = getattr(ctx.world, "home_b", None)
+            m = me(ctx)
+            if b and math.hypot(b["x"] + b["w"] / 2 - m["x"], b["y"] + b["h"] / 2 - m["y"]) > HOME_B_R:
+                b = ctx.world.home_b = None
+        if b:
             inside = lambda c: b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]
             cands.sort(key=lambda c: not inside(c))
+        if indoors:
             # this floor done, a floor above -> up the stairs first (live: the ground
             # floor only, 22 of 42; the game's path finder takes the stairs)
             # Up to UP_TRIES walks: live, a zombie on the landing cut the first one
