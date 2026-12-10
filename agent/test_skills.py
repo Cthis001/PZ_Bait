@@ -336,6 +336,13 @@ st5 = state(containers=[cs[0]])
 st5["vision"]["building"] = st2["vision"]["building"]
 a = loot_first(st5)
 check("...no floor above -> on to the nearest outside", isinstance(a, list) and a[0].get("x") == 102, str(a))
+import world as Wm2
+st6 = state()
+st6["self"]["z"] = 1
+w6 = Wm2.World()
+w6.observe(st6)
+tg = w6.explore_target(st6)
+check("upstairs with the house searched -> the explore target is at street level (z 0)", tg is not None and tg[2] == 0, str(tg))
 
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
