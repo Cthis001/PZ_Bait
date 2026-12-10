@@ -264,8 +264,13 @@ def probe_harvest():
         if not plot:
             P.rec("harvest", "SKIP", "no ripe plant and no diggable dirt within 6 tiles")
             return
+        # each growth phase lasts at least 1 in-game hour whatever the speed:
+        # calcNextGrowing adds ZombRand(25)-12 h AFTER dividing by FarmingSpeedNew
+        # (server/Farming/farming_vegetableconf.lua), so carrots need ~a day
+        # (~60 real min here) even at x100. Live 2026-12-10: 6 min, still seeded.
+        wait = float(os.environ.get("ZB_HARVEST_WAIT_S", "360"))
         t0, last = time.time(), None
-        while time.time() - t0 < 360 and not ripe:
+        while time.time() - t0 < wait and not ripe:
             time.sleep(10)
             pl = _plot_at(P.st(), plot[0], plot[1]) or {}
             if pl.get("state") != last:
@@ -275,7 +280,8 @@ def probe_harvest():
                 P.do([{"op": "water_crop", "x": plot[0], "y": plot[1], "z": plot[2]}], timeout=60, tries=1)
             ripe = ripe_of(P.st())
         if not ripe:
-            P.rec("harvest", "SKIP", f"the plot never ripened in 6 min (run with --farming-speed 100?): "
+            P.rec("harvest", "SKIP", f"the plot never ripened in {wait / 60:.0f} min (--farming-speed 100, "
+                                     f"ZB_HARVEST_WAIT_S=5400 and a 95-min run): "
                                      f"{_plot_at(P.st(), plot[0], plot[1])}")
             return
     s = P.st()
