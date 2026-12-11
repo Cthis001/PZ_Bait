@@ -2489,8 +2489,12 @@ zombie's square, boxed in -> `no_route`, adjacent, plain walk unchanged);
 
 ## Not yet measured against PLAN
 
-- **3.3:** measured 2026-12-10, **6 of 10** (`tools/scenarios.py --trials loot_house
-  learning/runs/20261209_212545_s*`). House 10801,10032 (the user's 10809,10035): 2 floors, 17
+- **3.3:** met 2026-12-10, **10 of 10** (`tools/scenarios.py --trials loot_house
+  learning/runs/20261210_052719_s*`): 81-90 % searched, out in 3.5-5.5 real min, no deaths,
+  after two more fixes: the door of an unlooted house right by him counts as new even in a
+  visited cell (he walks up to it and opens it), and he goes back upstairs while known
+  containers up there are unsearched. The first set was **6 of 10**
+  (`learning/runs/20261209_212545_s*`). House 10801,10032 (the user's 10809,10035): 2 floors, 17
   room defs, 42 container squares. Time read as 8 REAL minutes (the user: unspecified times are
   real time). Passes: 83-90 % searched, food and water taken, out in 3-5 min, no deaths. Fails:
   started on a neighbour's house (2), left after a fight at 69 %, never came out (1).
