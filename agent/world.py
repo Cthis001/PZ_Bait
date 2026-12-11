@@ -38,6 +38,7 @@ BLOCK_TTL_S = 600       # a failed target is avoided this long (real seconds), t
 # doubled back. One held target per kind (container, water, explore): kept
 # across flees and fights until reached, failed, gone hot, or INTENT_TTL_S
 # old; followed up to INTENT_MAX tiles away, in legs of INTENT_LEG.
+DOOR_HOUSE_R = 10.0           # tiles: a door with no searched container this near leads to an unlooted house (#9)
 INTENT_TTL_S, INTENT_MAX, INTENT_LEG = 300, 80, 20
 # ZOMBIE MAP (user, Issue 4, 2026-12-03: "a loose mental map of where the
 # zombies are. He is consistently walking into the same group then fleeing
@@ -430,6 +431,12 @@ class World:
                 return True
         return False
 
+    def _looted_near(self, x, y, r: float = DOOR_HOUSE_R) -> bool:
+        """Any container within r of (x, y) already searched: the house behind
+        that door has been looted (or at least entered)."""
+        return any(c.get("searched") and math.hypot(c["x"] - x, c["y"] - y) <= r
+                   for c in self.containers.values())
+
     def _toward_known(self, st: dict, step: int):
         """A waypoint `step` tiles toward the nearest remembered unsearched
         container (any range), else toward the nearest town when outside it.
@@ -510,7 +517,13 @@ class World:
             key = "%d,%d" % cell_of(x, y)
             seen = key in self.visited or cell_of(x, y) == here
             d = math.hypot(x - me["x"], y - me["y"])
-            if d < 3:
+            # a door of a house not yet looted counts as new even in a visited cell,
+            # and even 1-3 tiles off (#9 loot trial: landed 2 tiles from the test
+            # house, its door was skipped, and he walked to the neighbours')
+            fresh_door = pri == 0 and d >= 1 and not self._looted_near(x, y)
+            if fresh_door:
+                seen = False
+            elif d < 3:
                 continue
             ranked.append(((1 if seen else 0), pri, d, x, y))
         ranked.sort()

@@ -185,7 +185,7 @@ def approach(ctx, x, y, z, within=INTENT_LEG, leg=INTENT_LEG, legs=6):
 
 
 HOME_B_R = 20.0               # tiles: the house just left still comes first within this (#9)
-UP_TRIES = 3                  # walks up to a house's top floor before giving it up (#9)
+UP_TRIES = 3                  # failed walks up to a house's top floor before giving it up (#9)
 
 
 def loot(ctx, tags, max_containers=MAX_CONTAINERS):
@@ -216,22 +216,27 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         if b:
             inside = lambda c: b["x"] <= c["x"] < b["x"] + b["w"] and b["y"] <= c["y"] < b["y"] + b["h"]
             cands.sort(key=lambda c: not inside(c))
-        if indoors:
+        if b:
             # this floor done, a floor above -> up the stairs first (live: the ground
-            # floor only, 22 of 42; the game's path finder takes the stairs)
-            # Up to UP_TRIES walks: live, a zombie on the landing cut the first one
-            # short and he never tried again (64 %, the top floor unsearched).
+            # floor only, 22 of 42; the game's path finder takes the stairs).
+            # UP_TRIES failed walks at most (live: a zombie on the landing cut the
+            # first short, 64 %). Back up again while known containers up there are
+            # unsearched (live: down for a fight, out of the door, then the house
+            # next door with the top floor half done, 69 %). From just outside too.
             up = b.get("up")
-            tries = getattr(ctx.world, "up_tries", {})
+            fails = getattr(ctx.world, "up_fails", {})
+            been = getattr(ctx.world, "been_up", set())
+            left_up = any(not c.get("searched") and c.get("n", 1) and c.get("z", 0) == up["z"] and inside(c)
+                          for c in ctx.world.containers.values()) if up else False
             if (up and not any(inside(c) for c in cands) and int(me(ctx)["z"]) < up["z"]
-                    and tries.get(b["id"], 0) < UP_TRIES):
-                tries[b["id"]] = tries.get(b["id"], 0) + 1
-                ctx.world.up_tries = tries
-                ctx.log("loot_upstairs", building=b["id"], to=up, attempt=tries[b["id"]])
+                    and (b["id"] not in been or left_up) and fails.get(b["id"], 0) < UP_TRIES):
+                ctx.log("loot_upstairs", building=b["id"], to=up, fails=fails.get(b["id"], 0), again=b["id"] in been)
                 res = yield [{"op": "walk_to", "x": up["x"], "y": up["y"], "z": up["z"]}]
                 if ok(res):
-                    tries[b["id"]] = UP_TRIES       # up: no more walks up for this house
+                    ctx.world.been_up = been | {b["id"]}
                     continue
+                fails[b["id"]] = fails.get(b["id"], 0) + 1
+                ctx.world.up_fails = fails
                 return took > 0     # cut short (a zombie, a reflex): the next routine retries
         # the held container first (see world.INTENT_TTL_S): after a flee it
         # is no longer the nearest, and picking the nearest anew doubled him back
@@ -306,11 +311,19 @@ def loot(ctx, tags, max_containers=MAX_CONTAINERS):
         tgt = ctx.world.explore_target(ctx.state)
         if tgt:
             # the held exploration target, in legs (see world.INTENT_TTL_S)
-            there = yield from approach(ctx, tgt[0], tgt[1], tgt[2], within=3)
-            ctx.log("explored", target=tgt, status="completed" if there else "failed")
+            # a door: up to it (on it, or the square before it) and open it, so the
+            # rooms behind come into view
+            # (#9: a house's door 2 tiles off counts as new; within 3 he'd "arrive"
+            # without a step and see none of its containers)
+            door = next((e for e in ctx.state["vision"].get("exits", []) if e.get("type") == "door"
+                         and (e["x"], e["y"]) == (tgt[0], tgt[1])), None)
+            there = yield from approach(ctx, tgt[0], tgt[1], tgt[2], within=1.6 if door else 3)
+            ctx.log("explored", target=tgt, status="completed" if there else "failed", door=bool(door))
             ctx.world.clear_intent("explore")
-            if not there:
-                ctx.world.block(tgt[0], tgt[1])        # do not try that spot again
+            if there and door and not door.get("open") and not door.get("locked"):
+                yield [{"op": "open_door", "x": door["x"], "y": door["y"], "z": door.get("z", 0)}]
+            if not there or door:
+                ctx.world.block(tgt[0], tgt[1])        # do not try that spot (or door) again
     return took > 0
 
 
