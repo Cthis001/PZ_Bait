@@ -493,7 +493,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         pass
 
     launch_s = time.time()
-    write_autorun({
+    autorun = {
         "run_id": run_id, "join": "1", "ledger": "1",
         "respawn": "0" if args.no_respawn else "1",
         "bridge": "1" if args.bridge else "0",
@@ -511,7 +511,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         "password": account(args.user), "minutes": args.minutes,
         # the mod ignores this file after expiry: a manual launch later never joins
         "expires_ms": int((launch_s + JOIN_TIMEOUT + args.minutes * 60 + 600) * 1000),
-    })
+    }
+    write_autorun(autorun)
     exe = os.path.join(GAME, CLIENT_EXE)
     subprocess.Popen([exe], cwd=GAME)
     log("client launched; waiting for the mod to join")
@@ -534,6 +535,18 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
         sys.path.insert(0, os.path.join(HERE, "tools"))
         from scenarios import ScenarioDriver
         driver = ScenarioDriver(args.scenario, run_dir, args.user, log)
+        rejoin = {}
+
+        def after_restart():
+            # #8: the client left for the main menu when the server went down
+            # (ZBAuto); give it the config back with the time left, and a fresh
+            # join window. A rejoin goes through "joining" and the click again.
+            left = max(1.0, args.minutes - (time.time() - in_game_s) / 60) if in_game_s else args.minutes
+            write_autorun(dict(autorun, minutes=round(left, 2),
+                               expires_ms=int((time.time() + JOIN_TIMEOUT + left * 60 + 600) * 1000)))
+            rejoin.update(t=time.time(), left=left, back=None)
+            log(f"server back: autorun config restored for a rejoin ({left:.1f} min left)")
+        driver.hooks = {"before": remove_autorun, "after": after_restart}
     try:
         while True:
             time.sleep(1)
@@ -553,8 +566,17 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                 log(f"join failed: {st}")
                 break
 
-            if state in ("", "joining", "creating"):
-                if time.time() - launch_s > JOIN_TIMEOUT:
+            if driver and rejoin.get("t") and rejoin.get("back") is None:
+                # #8 rejoin: the loop stood still through the restart; the join
+                # window and the heartbeat count from the server's return
+                last_change = max(last_change, rejoin["t"])
+                if state == "in_game" and st.get("ms") and float(st["ms"]) / 1000 > rejoin["t"]:
+                    rejoin["back"] = time.time()
+                    # the mod's new session clock: rejoin["left"] minutes from now
+                    in_game_s = time.time() - (args.minutes - rejoin["left"]) * 60
+                    log(f"rejoined {rejoin['back'] - rejoin['t']:.0f} s after the server came back")
+            if state in ("", "joining", "creating", "disconnected"):
+                if time.time() - (rejoin.get("t") if driver and rejoin.get("t") else launch_s) > JOIN_TIMEOUT:
                     outcome = "join_timeout"
                     log("never reached the game; giving up")
                     break
@@ -816,6 +838,9 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                         log(f"TEST relay -> server: {line}")
                     elif line:
                         log(f"TEST relay REFUSED: {line!r}")
+            # (#8: driver.tick above can block through a whole server restart)
+            if driver and rejoin.get("t"):
+                last_change = max(last_change, rejoin["t"])
             if state == "in_game" and time.time() - last_change > HEARTBEAT_STALE:
                 outcome = "hung"
                 log("heartbeat stopped; treating the client as hung")

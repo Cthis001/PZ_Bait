@@ -373,6 +373,9 @@ class ScenarioDriver:
         self.done = {}                      # step name -> real time it ran
         self.t_in = None
         self.anchor = None
+        # run_session's hooks round a restart (#8): "before" takes the autorun
+        # config away (no rejoin into a server going down), "after" puts it back
+        self.hooks = {}
 
     def _mark(self, step, now=None, **kw):
         now = time.time() if now is None else now      # the tick's clock: scheduling and judging agree
@@ -434,8 +437,12 @@ class ScenarioDriver:
                 self.log(f"SCENARIO {self.name}: restarting the server")
                 self._mark(step["name"], now)
                 if server:
+                    if self.hooks.get("before"):
+                        self.hooks["before"]()
                     server.stop()
                     server.start()
+                    if self.hooks.get("after"):
+                        self.hooks["after"]()
                 self._mark("server_up")          # real time: the restart took a while
             else:
                 if step["name"] == "anchor":

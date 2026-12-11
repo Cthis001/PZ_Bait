@@ -55,7 +55,12 @@ def fresh():
     function setGameSpeed() end
     function pauseSoundAndMusic() end
     function setShowPausedMessage() end
-    function getCore() return { quitToDesktop = function() py_quit() end } end
+    _EXITS = 0
+    function getCore() return { quitToDesktop = function() py_quit() end,
+                                exitToMenu = function() _EXITS = _EXITS + 1 end } end
+    package.preload["ISUI/ISServerDisconnectUI"] = function()
+        ISServerDisconnectUI_OnServerDisconnectUI = function(r) _VANILLA_DC = r end
+    end
     ZBAcq = { running = false, starts = 0, stops = 0 }
     function ZBAcq.start() ZBAcq.running = true; ZBAcq.starts = ZBAcq.starts + 1 end
     function ZBAcq.stop() ZBAcq.running = false; ZBAcq.stops = ZBAcq.stops + 1 end
@@ -119,6 +124,29 @@ S3["files"], S3["ms"] = dict(S["files"]), S["ms"] + 25_000
 S3["files"]["zombie/autorun.txt"] = cfg_text(run_id="r2")
 fe_ticks(lua3, S3, n=10, step=1000)
 check("...but a NEW run (another run_id) still joins", len(S3["connects"]) == 1, str(S3["connects"]))
+
+print("=== server lost (scenario #8): back to the menu, rejoin once the config is back ===")
+lua, S = fresh(); S["files"]["zombie/autorun.txt"] = cfg_text(minutes="10")
+lua.eval("_EV.OnGameStart")()
+lua.execute("_PLAYER = { isDead = function() return false end }")
+S["ms"] += 100; lua.eval("_EV.OnTick")()
+del S["files"]["zombie/autorun.txt"]          # the supervisor takes it away while the server is down
+lua.eval("ISServerDisconnectUI_OnServerDisconnectUI")("Connection lost")
+check("vanilla's disconnect screen still shown", lua.eval("_VANILLA_DC") == "Connection lost")
+check("...then exit to the main menu at once, status disconnected, ledger stopped",
+      lua.eval("_EXITS") == 1 and status(S).get("state") == "disconnected" and lua.eval("ZBAcq.stops") == 1,
+      str((lua.eval("_EXITS"), status(S))))
+lua2, S2 = fresh()                             # the main menu reloads Lua
+S2["files"], S2["ms"] = S["files"], S["ms"] + 5_000
+fe_ticks(lua2, S2, n=10, step=1000)
+check("no config while the server is down -> waits, no connect", S2["connects"] == [])
+S2["files"]["zombie/autorun.txt"] = cfg_text(minutes="5")
+fe_ticks(lua2, S2, n=4, step=1000)
+check("config back -> exactly one connect", len(S2["connects"]) == 1, str(S2["connects"]))
+lua, S = fresh()
+lua.eval("ISServerDisconnectUI_OnServerDisconnectUI")("Kicked")
+check("not a supervised run (no config) -> the player's screen is left alone",
+      lua.eval("_EXITS") == 0 and lua.eval("_VANILLA_DC") == "Kicked")
 
 print("=== in game: ledger, heartbeat, time-up quit ===")
 lua, S = fresh(); S["files"]["zombie/autorun.txt"] = cfg_text(minutes="1")

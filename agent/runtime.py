@@ -19,7 +19,8 @@ sees it.
 
 Logs one JSON object per line to <run_dir>/agent.jsonl: goal changes with
 all 9 scores, every command and its result, a summary every 10 s. Stops on
-<run_dir>/agent_stop, on a stale state (> 60 s), or after --minutes.
+<run_dir>/agent_stop, on a stale state (> STALE_STOP_S), or after --minutes.
+A state stale for > STALE_WAIT_S pauses it (a server restart, a rejoin).
 """
 from __future__ import annotations
 
@@ -52,6 +53,13 @@ class Bridge:
 
     def results(self, seq):
         return B.results_for(B.read_ack(), seq)
+
+
+# Scenario #8 (live 20261211_030720_s1): the server restarted, the client was
+# back 65 s after it, but the agent had quit at 60 s stale. Wait instead: no
+# decisions and no summaries while the state is old, stop only after 10 min.
+STALE_WAIT_S = 60
+STALE_STOP_S = 600
 
 
 class Executor:
@@ -256,8 +264,20 @@ class Agent:
             self.observe()
             if not getattr(self, "live", False) and now - t0 > 1200:
                 self.log("stop", why="state_never_live"); break
-            if self.ctx.state and getattr(self, "live", False) and now - self.last_state_t > 60:
+            stale = now - self.last_state_t if self.ctx.state and getattr(self, "live", False) else 0
+            if stale > STALE_STOP_S:
                 self.log("stop", why="state_stale"); break
+            if stale > STALE_WAIT_S:
+                if not getattr(self, "paused", None):
+                    self.paused = now
+                    self.log("state_stale_wait", stale_s=round(stale))
+                time.sleep(0.5)
+                continue
+            if getattr(self, "paused", None):
+                # back: what was in flight went to the old game -- start afresh
+                self.log("state_back", after_s=round(now - self.paused))
+                self.paused = None
+                self.ex.done, self.ex.pending, self.ex.gen, self.ex.goal = True, None, None, None
             # one bad tick must not end a 3-hour run (soak 1 died on a
             # transient file error at 84 min and Tom ran unattended after)
             try:

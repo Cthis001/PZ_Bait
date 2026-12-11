@@ -88,6 +88,13 @@ dr.tick(T, state(), srv)
 dr.tick(T + 301, state(), srv)
 check("server_restart: 300 s in -> stop then start the server, server_up marked",
       srv.stops == 1 and srv.starts == 1 and "server_up" in dr.done)
+d = tempfile.mkdtemp(); srv = FakeServer(); order = []
+dr = SC.ScenarioDriver("server_restart", d, "Tom", log=lambda m: None)
+srv.stop = lambda: order.append("stop"); srv.start = lambda: order.append("start")
+dr.hooks = {"before": lambda: order.append("before"), "after": lambda: order.append("after")}
+dr.tick(T, state(), srv); dr.tick(T + 301, state(), srv)
+check("...run_session's hooks round it: config away before the stop, back after the start",
+      order == ["before", "stop", "start", "after"], str(order))
 
 d = tempfile.mkdtemp(); srv = FakeServer()
 dr = SC.ScenarioDriver("overloaded_flee", d, "Tom", log=lambda m: None)
