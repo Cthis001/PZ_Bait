@@ -419,6 +419,56 @@ check("loot, nothing known, a closed door of an unlooted house 3.5 tiles off -> 
       [x["op"] for x in sent][-2:] == ["walk_to", "open_door"] and sent[-1]["x"] == 100, str(sent))
 check("...then that door is not picked again", ctx9.world.is_blocked(100, 197), "")
 
+print("=== night shelter (#34 scenario 4) ===")
+import world as WmN
+def night_state(hour=23.0, b=None, zs=None, exits=None):
+    st = state(zombies=zs or [])
+    st["world"] = {"hour": hour}
+    st["vision"]["exits"] = exits or []
+    if b:
+        st["vision"]["building"] = b
+    return st
+U.NIGHT_TACTIC = "shelter"
+f = U.features(night_state(23.0))
+check("night at 23:00 and at 05:00, not at 06:30 or 20:00",
+      U.is_night(night_state(23.0)) and U.is_night(night_state(5.0))
+      and not U.is_night(night_state(6.5)) and not U.is_night(night_state(20.0)))
+u = U.urgencies(f)
+check("shelter, night, calm: hole_up 0.8 outranks looting (unarmed 0.72) and an armed fight",
+      abs(u["hole_up"] - 0.8) < 1e-6 and u["hole_up"] > u["loot_building"] and u["hole_up"] > u["fight_zombies"], str(u))
+check("...0 by day", U.urgencies(U.features(night_state(12.0)))["hole_up"] == 0.0)
+U.NIGHT_TACTIC = "orig"
+check("...0 with --night orig (the default)", U.urgencies(f)["hole_up"] == 0.0)
+U.NIGHT_TACTIC = "shelter"
+B = {"id": "110,190", "x": 110, "y": 190, "w": 8, "h": 8}
+def night_resp(act, ctx):
+    if act["op"] in ("walk_to", "run_to"):
+        ctx.state["self"]["x"], ctx.state["self"]["y"] = act["x"] + 0.5, act["y"] + 0.5
+        if B["x"] <= act["x"] < B["x"] + B["w"] and B["y"] <= act["y"] < B["y"] + B["h"]:
+            ctx.state["vision"]["building"] = B
+    if act["op"] == "idle":
+        ctx.state["world"]["hour"] = 6.2          # dawn comes
+    return "completed", None
+ctxw = WmN.World()
+ctxw.containers = {"112,192,0": {"x": 112, "y": 192, "z": 0, "type": "counter", "n": 2, "searched": True},
+                   "101,201,0": {"x": 101, "y": 201, "z": 0, "type": "corpse", "n": 3, "searched": False}}
+R_CtxN = R.Ctx
+R.Ctx = lambda _: type("C", (), {"world": ctxw, "state": None, "log": lambda self, *a, **k: None})()
+st = night_state(23.0, exits=[{"type": "door", "x": 110, "y": 194, "z": 0, "open": True},
+                              {"type": "door", "x": 140, "y": 194, "z": 0, "open": True}])
+res, sent = drive(R.hole_up, st, night_resp)
+check("outdoors at night: walks to an indoor container (not the corpse), shuts the house's open door, sits till dawn",
+      ops(sent) == ["walk_to", "close_door", "sit", "idle", "stand"] and sent[0]["x"] == 112 and sent[1]["x"] == 110
+      and res is True, str(ops(sent)))
+st = night_state(23.0, b=B, zs=[{"x": 104, "y": 200, "dist": 3.5, "reach": True}])
+res, sent = drive(R.hole_up, st, night_resp)
+check("inside with a zombie 3.5 tiles off -> no sitting, False (fight/flee take it)", "sit" not in ops(sent) and res is False, str(ops(sent)))
+ctxw.containers = {}
+res, sent = drive(R.hole_up, night_state(23.0), night_resp)
+check("no way in known -> False at once", res is False and sent == [], str(sent))
+R.Ctx = R_CtxN
+U.NIGHT_TACTIC = "orig"
+
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
     sys.exit(1)

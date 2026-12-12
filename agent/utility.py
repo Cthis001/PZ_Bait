@@ -25,7 +25,19 @@ import time
 
 GOALS = ("loot_building", "find_water", "find_food", "forage", "farm",
          "craft_item", "flee_area", "fight_zombies", "heal_self", "rest",
-         "boil_water", "salvage", "mechanic")
+         "boil_water", "salvage", "mechanic", "hole_up")
+# NIGHT SHELTER (#34 scenario 4; routines.hole_up): "shelter" -- from NIGHT_FROM
+# to NIGHT_TO (in-game hours) get inside, shut the doors and sit till dawn, at
+# HOLE_U * calm (floor HOLE_CALM_FLOOR): above looting (<= 0.72 unarmed) and an
+# armed fight's 0.5, below a flee, a bleed and pressing thirst or hunger.
+NIGHT_TACTIC = os.environ.get("ZB_NIGHT", "orig")
+NIGHT_FROM, NIGHT_TO = 21.0, 6.0
+HOLE_U, HOLE_CALM_FLOOR = 0.8, 0.3
+
+
+def is_night(st: dict) -> bool:
+    h = (st.get("world") or {}).get("hour")
+    return h is not None and (h >= NIGHT_FROM or h < NIGHT_TO)
 # SKILL ROUTINES (user, 2026-12-08: farm/harvest, forage, build/dismantle, mechanic,
 # boil water, each tested on its own; agent/skills.py). Each scores 0 unless named
 # in ZB_SKILLS (run_session --skills forage,boil_water,...): a routine joins the
@@ -198,6 +210,7 @@ def features(st: dict, world=None) -> dict:
         "pot": any(i.get("pot") for i in inv),
         "ripe": sum(1 for p in vis.get("plants", []) if p.get("harvest")),
         "cars": len(vis.get("vehicles", [])),
+        "night": is_night(st),
         "empty_furniture": sum(1 for c in vis.get("containers", []) if c.get("searched") and c.get("n", 0) == 0
                                and c.get("type") not in ("corpse", "campfire")),
     }
@@ -289,6 +302,7 @@ def urgencies(f: dict) -> dict:
         # quiet, nothing better: planks and nails from emptied furniture; parts off a car
         "salvage": (SALVAGE_U * calm if "salvage" in SKILLS and f.get("empty_furniture", 0) > 0 else 0.0),
         "mechanic": (MECHANIC_U * calm if "mechanic" in SKILLS and f.get("cars", 0) > 0 else 0.0),
+        "hole_up": (HOLE_U * max(calm, HOLE_CALM_FLOOR) if NIGHT_TACTIC == "shelter" and f.get("night") else 0.0),
     }
     if f.get("endur", 0) >= REST_EN:
         u["fight_zombies"] *= REST_FIGHT_DAMP
