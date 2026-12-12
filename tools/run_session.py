@@ -1072,8 +1072,8 @@ def main(argv=None):
     ap.add_argument("--rest", default="aware", choices=("orig", "finish", "aware"),
                     help="#5 A/B: finish -- once sitting, rest holds until endurance is fully back; aware -- finish, "
                          "and only aware or near zombies stop a rest (agent/utility.py REST TACTIC)")
-    ap.add_argument("--night", default="orig", choices=("orig", "shelter"),
-                    help="#34 scenario 4 A/B: shelter -- at night (21:00-06:00 in game) get inside a building, "
+    ap.add_argument("--night", default="shelter", choices=("orig", "shelter"),
+                    help="#34 scenario 4 (shelter 2 of 2 nights, orig 0 of 2): shelter -- at night (21:00-06:00 in game) get inside a building, "
                          "shut its doors and sit till dawn (agent/routines.py hole_up)")
     ap.add_argument("--window", default="retry", choices=("orig", "retry"),
                     help="#22 A/B: retry -- smash a window that shut again after opening; try the next window "

@@ -26,11 +26,12 @@ import time
 GOALS = ("loot_building", "find_water", "find_food", "forage", "farm",
          "craft_item", "flee_area", "fight_zombies", "heal_self", "rest",
          "boil_water", "salvage", "mechanic", "hole_up")
-# NIGHT SHELTER (#34 scenario 4; routines.hole_up): "shelter" -- from NIGHT_FROM
+# NIGHT SHELTER (#34 scenario 4; routines.hole_up), the default since it passed
+# the night 2 of 2 (orig 0 of 2: one death each, ~01:00). "shelter" -- from NIGHT_FROM
 # to NIGHT_TO (in-game hours) get inside, shut the doors and sit till dawn, at
 # HOLE_U * calm (floor HOLE_CALM_FLOOR): above looting (<= 0.72 unarmed) and an
 # armed fight's 0.5, below a flee, a bleed and pressing thirst or hunger.
-NIGHT_TACTIC = os.environ.get("ZB_NIGHT", "orig")
+NIGHT_TACTIC = os.environ.get("ZB_NIGHT", "shelter")
 NIGHT_FROM, NIGHT_TO = 21.0, 6.0
 HOLE_U, HOLE_CALM_FLOOR = 0.8, 0.3
 

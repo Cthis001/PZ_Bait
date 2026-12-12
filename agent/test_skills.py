@@ -438,7 +438,7 @@ check("shelter, night, calm: hole_up 0.8 outranks looting (unarmed 0.72) and an 
       abs(u["hole_up"] - 0.8) < 1e-6 and u["hole_up"] > u["loot_building"] and u["hole_up"] > u["fight_zombies"], str(u))
 check("...0 by day", U.urgencies(U.features(night_state(12.0)))["hole_up"] == 0.0)
 U.NIGHT_TACTIC = "orig"
-check("...0 with --night orig (the default)", U.urgencies(f)["hole_up"] == 0.0)
+check("...0 with --night orig", U.urgencies(f)["hole_up"] == 0.0)
 U.NIGHT_TACTIC = "shelter"
 B = {"id": "110,190", "x": 110, "y": 190, "w": 8, "h": 8}
 def night_resp(act, ctx):
@@ -467,7 +467,7 @@ ctxw.containers = {}
 res, sent = drive(R.hole_up, night_state(23.0), night_resp)
 check("no way in known -> False at once", res is False and sent == [], str(sent))
 R.Ctx = R_CtxN
-U.NIGHT_TACTIC = "orig"
+U.NIGHT_TACTIC = "shelter"
 
 if FAILS:
     print(f"\n{len(FAILS)} FAILED: {FAILS}")
