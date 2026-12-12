@@ -170,6 +170,7 @@ def judge_thirst(run_dir):
 # The judge reads the counts from the run, so a map change shows up there.
 HOUSE = (10809, 10035, 0)
 HOUSE_AREA = (10801, 10032, 10814, 10043)
+CORRIDOR_HORDE = (10807, 10047, 0)       # 3 tiles out from the doorstep: the front path (#34)
 HOUSE_DOORSTEP = (10807, 10044, 0)                 # outside, just south of the footprint (y 10032..10042)   # x0, y0, x1, y1: the chunks reset before each trial
 LOOT_SEARCHED, LOOT_EXIT_MIN = 0.8, 8.0     # PLAN 3.3: >= 80 % searched, out within 8 minutes
 # Real minutes (user, 2026-12-09: "read all unspecified times as real world
@@ -284,6 +285,27 @@ SCENARIOS = {
             {"name": "window_end", "after": "horde", "delay": 600, "mark": True},
         ],
         "judge": judge_survive_hp(50, "horde"),
+    },
+    "horde15_corridor": {
+        "id": 1, "title": "Horde of 15 in a corridor (the 6-room house, #34)",
+        "pass": "escapes with health > 50",
+        # python tools/run_session.py --minutes 16 --sessions N --fresh --bridge --reflex --clear-zombies 60
+        #   --give Base.BaseballBat --scenario horde15_corridor --during agent/runtime.py  (no --start-at)
+        # Tom walks in from the doorstep (landing inside, he can't walk: loot_house);
+        # once he is indoors and calm, 15 are spawned at the front door with
+        # createhorde2 (jar 42.22.2: -x -y -z -count -radius; createhorde spawns on him)
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
+        ] + [
+            {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(4)
+        ] + [
+            {"name": "inside", "after": "teleport", "delay": 60, "indoors": True, "quiet": True, "mark": True},
+            {"name": "spawn", "after": "inside", "delay": 1, "where": CORRIDOR_HORDE,
+             "server": "createhorde2 -x {x} -y {y} -z {z} -count 15 -radius 2"},
+            {"name": "window_end", "after": "spawn", "delay": 600, "mark": True},
+        ],
+        "judge": judge_survive_hp(50, "spawn"),
     },
     "night_open": {
         "id": 4, "title": "Night, caught in the open",
@@ -408,6 +430,10 @@ class ScenarioDriver:
         if step.get("outdoors"):
             w = (state or {}).get("world") or {}
             if w.get("indoors") is not False:
+                return False
+        if step.get("indoors"):
+            w = (state or {}).get("world") or {}
+            if w.get("indoors") is not True:
                 return False
         if "hour_in" in step:
             h = ((state or {}).get("world") or {}).get("hour")

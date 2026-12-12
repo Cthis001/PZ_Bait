@@ -83,6 +83,19 @@ dr.tick(T + 2000, state(hour=6.5), srv)
 check("...window ends in the morning", "window_end" in dr.done)
 
 d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("horde15_corridor", d, "Tom", log=lambda m: None)
+out = dict(state(), world={"hour": 12.0, "indoors": False})
+inn = {"self": {"dead": False, "health": 100}, "vision": {}, "world": {"hour": 12.0, "indoors": True}}
+for k in range(0, 100, 5):
+    dr.tick(T + k, out, srv)
+check("horde15_corridor: doorstep teleport, clears, no horde while he is still outdoors",
+      srv.lines[0] == 'teleportto "Tom" 10807.5,10044.5,0' and not any("createhorde" in l for l in srv.lines), str(srv.lines[:2]))
+dr.tick(T + 101, inn, srv); dr.tick(T + 103, inn, srv)
+check("...indoors -> 15 spawned at the front path with createhorde2 (not on him)",
+      srv.lines[-1] == "createhorde2 -x 10807 -y 10047 -z 0 -count 15 -radius 2", str(srv.lines[-1:]))
+check("...judged on survival with health > 50 from the spawn", "spawn" in dr.done)
+
+d = tempfile.mkdtemp(); srv = FakeServer()
 dr = SC.ScenarioDriver("server_restart", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv)
 dr.tick(T + 301, state(), srv)
