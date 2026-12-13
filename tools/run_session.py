@@ -87,6 +87,11 @@ START_NEAR = 300         # already this close to the start point: no teleport
 # a panel start (PLAN 3.4a) is exact: the server's own spawn is in Muldraugh, within
 # START_NEAR of most panel points, so with 300 no teleport would ever be sent
 PANEL_NEAR = 3
+# 3.4d rerun (2026-12-13): after a teleport the harness sleeps 4 s and reads at
+# 1 Hz; the agent had walked him 4+ tiles off the panel point by then, so the
+# landing was never seen as "there" and read as another respawn: 5 teleports
+# a life. A read within ARRIVE_R of where we just sent him is the landing.
+ARRIVE_R = 30
 LIFE_JUMP = 100           # Tom moved this far between two 1 Hz reads: a respawn
 # sprint v3 (20261130_191207_s1): a teleport sent while a reflex flee was mid-
 # sprint left every later walk "stopped" on its first tick, even to a shelf 1
@@ -139,6 +144,7 @@ class StartTracker:
             except (OSError, ValueError, TypeError):
                 self.deaths = []
         self.done, self.tries = False, 0
+        self.arrive = None                     # where the last teleport sent him, until seen there
         self.last_pos, self.life_t = None, None
         self.busy_since = None
         self.first = True
@@ -160,6 +166,7 @@ class StartTracker:
             if self.tries < 5:
                 self.tries += 1
                 self.sent_at, self.sent_to = now, self.start
+                self.arrive = self.start
                 return self.start, (f"START: bad landing at {bad[0]},{bad[1]} ({LANDING_MAX_Z}+ zombies within "
                                     f"{LANDING_R}) -> teleportto {self.start} (try {self.tries})")
         if me.get("dead"):
@@ -167,9 +174,15 @@ class StartTracker:
                 self._died_at(self.last_pos)
             self.done, self.tries, self.life_t = False, 0, None
             self.last_pos = None
+            self.arrive = None
             return False, None
         x, y = me.get("x"), me.get("y")
         if x is None:
+            return False, None
+        if self.arrive and math.hypot(x - self.arrive[0], y - self.arrive[1]) <= ARRIVE_R:
+            self.arrive = None                 # our own teleport landed: he is there
+            self.done = True
+            self.last_pos = (x, y)
             return False, None
         if self.last_pos and self._far(x, y) and math.hypot(x - self.last_pos[0], y - self.last_pos[1]) > LIFE_JUMP:
             self._died_at(self.last_pos)
@@ -200,6 +213,7 @@ class StartTracker:
             self.tries += 1
             t = f"START: teleportto {self.start} (life start, try {self.tries})"
             self.sent_at, self.sent_to = now, self.start
+            self.arrive = self.start
             return self.start, (msg + "; " + t) if msg else t
         return False, msg
 

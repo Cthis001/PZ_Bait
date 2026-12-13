@@ -393,6 +393,20 @@ check("...a respawn (a jump far off) -> a new life, back to the same point", not
 a, m = sp.tick({"x": M[4][0] + 250, "y": M[4][1] - 400}, 411, 100)
 check("...and the teleport goes to point 4 again (no rotation)", a == M[4], str(a))
 
+# 3.4d rerun: the agent walked him 4+ tiles off the panel point before the first read
+# after the teleport -> read as a respawn, teleported 5 times a life
+sq = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sq.tick({"x": 10776, "y": 9764}, 105, 100)                       # respawned on another poor_houses point
+a, m = sq.tick({"x": 10776, "y": 9764}, 111, 100)
+check("panel respawn: teleport to point 4", a == M[4], str((a, m)))
+a, m = sq.tick({"x": M[4][0] + 4.5, "y": M[4][1] + 1.5}, 116, 100)
+check("...first read 5 tiles off the point (the agent walked) -> landed: no new life, no teleport",
+      a is False and m is None and sq.done, str((a, m)))
+a, m = sq.tick({"x": M[4][0] + 9, "y": M[4][1] + 1}, 117, 100)
+check("...walking on -> nothing", a is False and m is None, str((a, m)))
+a, m = sq.tick({"x": 10997, "y": 9699}, 900, 100)
+check("...a real respawn later is still a new life", "new life" in (m or ""), str(m))
+
 # 3.4d baseline (20261213_015120_s1): a status read mid-rewrite had no state -> join_timeout 1 h 45 min in
 _sd = _tf.mkdtemp()
 _old_status, _old_sleep = RS.STATUS, RS.time.sleep
