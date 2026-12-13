@@ -7,6 +7,16 @@ Everything below was verified by running it, not recalled.
 > `docs/AGENT.md` and the GitHub Projects board. Machine-specific details moved to
 > `HANDOFF.local.md` (local only).
 
+> **2026-12-13 handoff (thread "Muldraugh panel runs"; PRs 73-74 merged):**
+> - **Done:** PLAN 3.4a-d (#29-#32). `--start-at muldraugh:N` starts at seed panel point N (0-9,
+>   checked against `spawnpoints.lua`). `gate_report.py` prints days survived, deaths and D6 per run, and
+>   "survived >= 3 in-game days in k of N" (`learning/metrics/survival.py`). 3-hour runs now go unattended.
+> - **Baselines (agent, reflex, no clearing):** point 4 x3 = 3, 6 and 11 deaths; point 9 = 1 death
+>   (bitten; 2.67 days). M3 0 of 4. D6 over the 4 runs: 0.98 per 30 min. Deaths are almost all hordes at
+>   endurance 0-3 (#42, #54). Point 9 showed `heal_self` holding Tom still for 2 h after a bite (#75).
+> - **For M3 runs use `--minutes 190`:** a full 180 minutes comes out just under 3 in-game days (about 2.97).
+> - **Next:** the crowd deaths (#42, #54) and #75, then the M3 panel (10 points, 8 of 10 must pass).
+>
 > **2026-12-13 handoff (thread "farm, forage, build, boil water"; PRs 66 and 68-71 merged):**
 > - **Done:** skill ops proven live (forage, build, dismantle, mechanic, fire, boil, harvest);
 >   loot trial PLAN 3.3 10 of 10 (#9); regression scenarios 2, 10 (#35, #37) and 1, 4, 8
