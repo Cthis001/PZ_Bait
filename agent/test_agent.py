@@ -1118,6 +1118,30 @@ check("a leftover state.json (never changes): no commands sent, not judged stale
 lb.st["seq"] += 1; ag.observe(); ag.decide()
 check("...once it changes the agent is live and acts", getattr(ag, "live", False) and lb.sent, str(lb.sent[:1]))
 
+# scenario #8 (live 20261211_030720_s1): the server restarted, the client was back
+# 65 s later, but the agent had quit at 60 s stale. It waits now, then starts afresh.
+class Restart:
+    def __init__(self): self.st = base_state(); self.t0 = time.time(); self.sent = []
+    def read_state(self):
+        el = time.time() - self.t0
+        if not (0.6 < el < 1.8):                 # frozen from 0.6 s to 1.8 s: the restart
+            self.st["seq"] += 1
+        return copy.deepcopy(self.st)
+    def send(self, actions, mode="enqueue"): self.sent.append(actions); return len(self.sent)
+    def results(self, seq): return None
+old = (RT.STALE_WAIT_S, RT.STALE_STOP_S)
+RT.STALE_WAIT_S, RT.STALE_STOP_S = 0.4, 5.0
+rb = Restart(); ag = RT.Agent(rb, None, dict(W)); kinds = []
+real_log = ag.log
+ag.log = lambda kind, **kw: (kinds.append(kind), real_log(kind, **kw))
+ag.run(minutes=0.04)
+RT.STALE_WAIT_S, RT.STALE_STOP_S = old
+check("state frozen for a restart -> waits (state_stale_wait), resumes (state_back), never stops stale",
+      "state_stale_wait" in kinds and "state_back" in kinds and "stop" in kinds
+      and kinds.count("stop") == 1, str([k for k in kinds if k in ("state_stale_wait", "state_back", "stop")]))
+check("...and starts a routine afresh afterwards", "state_back" in kinds and any(
+      k in ("goal", "cmd") for k in kinds[kinds.index("state_back"):]), str(kinds[-8:]))
+
 # ---- Issue 4 (user 2026-12-03): a loose zombie map, fading over a game day or two,
 # used when picking water / food / loot and when walking to them
 import world as WM4

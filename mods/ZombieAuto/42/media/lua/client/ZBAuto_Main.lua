@@ -126,10 +126,14 @@ function ZBAuto.onFETick()
     local t = now()
     ZBAuto.menuSeen = ZBAuto.menuSeen or t
     if t - ZBAuto.menuSeen < ZBAuto.MENU_SETTLE_MS then return end
-    ZBAuto.joinTried = true                     -- once per boot, success or not
-
+    -- no config yet: look again every CONFIG_POLL_MS. After a server restart
+    -- (scenario #8) the supervisor takes the config away while the server is
+    -- down and puts it back once it is up, so the rejoin waits for that.
+    if t < (ZBAuto.cfgNext or 0) then return end
+    ZBAuto.cfgNext = t + ZBAuto.CONFIG_POLL_MS
     local cfg = ZBAuto.readConfig()
     if not cfg or cfg.join ~= "1" then return end
+    ZBAuto.joinTried = true                     -- once per boot, success or not
     ZBAuto.cfg = cfg
     -- joinTried does not survive the Lua RELOAD the game does mid-connect
     -- (connect-state "lua-connected"): the menu is seen again and a second
@@ -152,6 +156,30 @@ function ZBAuto.onFETick()
     end)
     if not ok then ZBAuto.status("join_error", "err=" .. tostring(err)) end
 end
+
+ZBAuto.CONFIG_POLL_MS = 2000
+
+-- -------------------------------------------------------------------
+-- SERVER LOST (scenario #8): vanilla's ServerDisconnectState clears every
+-- event callback, then calls this global and waits for a click on "Exit to
+-- main menu". Show it, then take that exit at once (Core.exitToMenu only
+-- sets Core.exiting, which the state's update() acts on); the main menu
+-- reloads Lua and onFETick joins again once the config is back.
+-- -------------------------------------------------------------------
+require "ISUI/ISServerDisconnectUI"
+if ISServerDisconnectUI_OnServerDisconnectUI ~= ZBAuto.onServerDisconnectUI then
+    ZBAuto.vanillaDisconnectUI = ISServerDisconnectUI_OnServerDisconnectUI
+end
+function ZBAuto.onServerDisconnectUI(reason)
+    if ZBAuto.vanillaDisconnectUI then ZBAuto.vanillaDisconnectUI(reason) end
+    local cfg = ZBAuto.cfg or ZBAuto.readConfig()
+    if not cfg or cfg.join ~= "1" then return end       -- not a supervised run: leave it to the player
+    ZBAuto.cfg = cfg
+    if ZBAcq and ZBAcq.running then pcall(ZBAcq.stop) end
+    ZBAuto.status("disconnected", "reason=" .. tostring(reason))
+    pcall(function() getCore():exitToMenu() end)
+end
+ISServerDisconnectUI_OnServerDisconnectUI = ZBAuto.onServerDisconnectUI
 
 function ZBAuto.onConnectFailed(msg)
     if ZBAuto.cfg then ZBAuto.status("connect_failed", "msg=" .. tostring(msg)) end

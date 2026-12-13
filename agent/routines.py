@@ -1644,9 +1644,80 @@ def forage(ctx):
     return False                      # replaced by skills.forage (end of this file)
 
 
+# NIGHT SHELTER (#34, scenario 4 night_open; A/B behind run_session --night):
+# both live tries died at about 01:00, 11 min after landing in the open in
+# Muldraugh, looting and fighting in the dark until 3-6 zombies closed in
+# (20261211_035047_s1, 20261211_064220_s1). At night: get inside a building,
+# shut its doors, sit until dawn. Threats still go to the reflexes and to
+# fight / flee, which outscore this when zombies come.
+HOLE_TRIES = 4                  # containers walked to before giving up getting in
+HOLE_R = 40.0                   # tiles: how far to look for a way in
+HOLE_DOORS = 4                  # doors shut per hole-up
+HOLE_POLLS = 120                # idle seconds per routine run (re-chosen after)
+HOLE_THREAT = 6.0               # a reachable zombie this near ends the sit
+OUTDOOR_TYPES = ("corpse", "barbecue", "bin", "dumpster", "garbage", "trash", "logs", "mailbox",
+                 "propane", "composter", "wheelbarrow", "trunk", "glovebox", "seat")
+
+
+def _building(ctx):
+    b = ctx.state["vision"].get("building")
+    return b if isinstance(b, dict) and b.get("w") else None
+
+
+def _hole_threat(ctx):
+    return any(z["dist"] <= HOLE_THREAT and z.get("reach", True)
+               for z in ctx.state["vision"].get("zombies", []))
+
+
+def hole_up(ctx):
+    tried = 0
+    m = me(ctx)
+    cands = sorted((c for c in ctx.world.containers.values()
+                    if c.get("z", 0) == int(m["z"]) and not hot(ctx, c)
+                    and not any(t in str(c.get("type", "")).lower() for t in OUTDOOR_TYPES)
+                    and math.hypot(c["x"] - m["x"], c["y"] - m["y"]) <= HOLE_R),
+                   key=lambda c: math.hypot(c["x"] - m["x"], c["y"] - m["y"]))
+    while not _building(ctx):
+        if tried >= HOLE_TRIES or not cands:
+            ctx.log("hole_up", outcome="no_way_in", tried=tried)
+            return False
+        c = cands.pop(0)
+        tried += 1
+        there = yield from approach(ctx, c["x"], c["y"], c.get("z", 0), within=1.5)
+        if not there:
+            ctx.world.block(c["x"], c["y"])
+    b = _building(ctx)
+    inside = lambda e: (b["x"] - 1 <= e["x"] <= b["x"] + b["w"] and b["y"] - 1 <= e["y"] <= b["y"] + b["h"])
+    shut = 0
+    for e in ctx.state["vision"].get("exits", []):
+        if shut >= HOLE_DOORS:
+            break
+        if e.get("type") == "door" and e.get("open") and inside(e) and e.get("z", 0) == int(me(ctx)["z"]):
+            res = yield [{"op": "close_door", "x": e["x"], "y": e["y"], "z": e.get("z", 0)}]
+            shut += 1 if ok(res) else 0
+    ctx.log("hole_up", outcome="inside", building=b.get("id"), doors_shut=shut, tried=tried)
+    if _hole_threat(ctx):
+        return False
+    yield [{"op": "sit"}]
+    out = "timeout"
+    try:
+        for _ in range(HOLE_POLLS):
+            yield [{"op": "idle", "seconds": 1}]
+            if _hole_threat(ctx):
+                out = "threat"
+                break
+            if not U.is_night(ctx.state):
+                out = "dawn"
+                break
+    finally:
+        ctx.log("hole_up_end", outcome=out)
+    yield [{"op": "stand"}]
+    return out != "threat"
+
+
 ROUTINES = {"loot_building": loot_building, "find_water": find_water, "find_food": find_food,
             "heal_self": heal_self, "flee_area": flee_area, "fight_zombies": fight_zombies, "rest": rest,
-            "farm": farm, "craft_item": craft_item, "forage": forage}
+            "farm": farm, "craft_item": craft_item, "forage": forage, "hole_up": hole_up}
 
 # SKILL ROUTINES (agent/skills.py, each tested on its own in agent/test_skills.py):
 # forage, boil_water, salvage, mechanic; and farm with every ripe plant harvested

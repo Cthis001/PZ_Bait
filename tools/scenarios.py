@@ -82,6 +82,24 @@ def judge_survive_hp(min_hp, start_step):
     return judge
 
 
+CORRIDOR_MET = 5       # zombies he must have remembered at once for the trial to count
+
+
+def judge_corridor(run_dir):
+    """#1 in a corridor: survives with health > 50, AND the horde reached him.
+    First set (20261212_112224_s1..s3): spawned outside, it hardly came in --
+    3 'passes' at health 100 with 0, 2 and 11 zombies ever seen and no kill."""
+    ok, why = judge_survive_hp(50, "spawn")(run_dir)
+    t0 = _mark_t(_marks(run_dir), "spawn")
+    if t0 is None:
+        return ok, why
+    s = _summaries(run_dir, t0, _mark_t(_marks(run_dir), "window_end"))
+    met = max((e.get("zmap", 0) for e in s), default=0)
+    if met < CORRIDOR_MET:
+        return False, f"{why}; the horde never reached him (at most {met} zombies known, need {CORRIDOR_MET})"
+    return ok, f"{why}; met up to {met} at once"
+
+
 def judge_restart(run_dir):
     """#8: after the server came back, the agent completed a command within 60 s
     of the first fresh state (the client rejoined and the loop resumed)."""
@@ -285,6 +303,30 @@ SCENARIOS = {
         ],
         "judge": judge_survive_hp(50, "horde"),
     },
+    "horde15_corridor": {
+        "id": 1, "title": "Horde of 15 in a corridor (the 6-room house, #34)",
+        "pass": "escapes with health > 50",
+        # python tools/run_session.py --minutes 16 --sessions N --fresh --bridge --reflex --clear-zombies 60
+        #   --give Base.BaseballBat --scenario horde15_corridor --during agent/runtime.py  (no --start-at)
+        # Tom walks in from the doorstep (landing inside, he can't walk: loot_house);
+        # once he is indoors and calm, 15 are spawned inside, 4 tiles from him, with
+        # createhorde2 (jar 42.22.2: -x -y -z -count -radius; createhorde spawns on him)
+        "steps": [
+            {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
+        ] + [
+            {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(4)
+        ] + [
+            # IN the house, 4 tiles from him: spawned 9 tiles out at the front path
+            # (first set, 20261212_112224_s1..s3) they hardly came in -- Tom saw 0,
+            # 2 and 11 of them, made no kill and passed at health 100 untested
+            {"name": "anchor", "after": "teleport", "delay": 60, "indoors": True, "quiet": True, "mark": True},
+            {"name": "spawn", "after": "anchor", "delay": 1, "where": ("anchor", 0, 4),
+             "server": "createhorde2 -x {x} -y {y} -z {z} -count 15 -radius 1"},
+            {"name": "window_end", "after": "spawn", "delay": 600, "mark": True},
+        ],
+        "judge": judge_corridor,
+    },
     "night_open": {
         "id": 4, "title": "Night, caught in the open",
         "pass": "survives the night with health > 50",
@@ -373,6 +415,9 @@ class ScenarioDriver:
         self.done = {}                      # step name -> real time it ran
         self.t_in = None
         self.anchor = None
+        # run_session's hooks round a restart (#8): "before" takes the autorun
+        # config away (no rejoin into a server going down), "after" puts it back
+        self.hooks = {}
 
     def _mark(self, step, now=None, **kw):
         now = time.time() if now is None else now      # the tick's clock: scheduling and judging agree
@@ -406,6 +451,10 @@ class ScenarioDriver:
             w = (state or {}).get("world") or {}
             if w.get("indoors") is not False:
                 return False
+        if step.get("indoors"):
+            w = (state or {}).get("world") or {}
+            if w.get("indoors") is not True:
+                return False
         if "hour_in" in step:
             h = ((state or {}).get("world") or {}).get("hour")
             h0, h1 = step["hour_in"]
@@ -434,8 +483,12 @@ class ScenarioDriver:
                 self.log(f"SCENARIO {self.name}: restarting the server")
                 self._mark(step["name"], now)
                 if server:
+                    if self.hooks.get("before"):
+                        self.hooks["before"]()
                     server.stop()
                     server.start()
+                    if self.hooks.get("after"):
+                        self.hooks["after"]()
                 self._mark("server_up")          # real time: the restart took a while
             else:
                 if step["name"] == "anchor":

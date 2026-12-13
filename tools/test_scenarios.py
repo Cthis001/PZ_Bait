@@ -83,11 +83,40 @@ dr.tick(T + 2000, state(hour=6.5), srv)
 check("...window ends in the morning", "window_end" in dr.done)
 
 d = tempfile.mkdtemp(); srv = FakeServer()
+dr = SC.ScenarioDriver("horde15_corridor", d, "Tom", log=lambda m: None)
+out = dict(state(), world={"hour": 12.0, "indoors": False})
+inn = {"self": {"dead": False, "health": 100, "x": 10805.5, "y": 10037.5, "z": 0}, "vision": {},
+       "world": {"hour": 12.0, "indoors": True}}
+for k in range(0, 100, 5):
+    dr.tick(T + k, out, srv)
+check("horde15_corridor: doorstep teleport, clears, no horde while he is still outdoors",
+      srv.lines[0] == 'teleportto "Tom" 10807.5,10044.5,0' and not any("createhorde" in l for l in srv.lines), str(srv.lines[:2]))
+dr.tick(T + 101, inn, srv); dr.tick(T + 103, inn, srv)
+check("...indoors -> 15 spawned in the house 4 tiles from him with createhorde2 (not on him)",
+      srv.lines[-1] == "createhorde2 -x 10805 -y 10041 -z 0 -count 15 -radius 1", str(srv.lines[-1:]))
+check("...judged on survival with health > 50 from the spawn", "spawn" in dr.done)
+summ = lambda t, z, hp=100: {"t": t, "kind": "summary", "hp": hp, "dead": False, "zmap": z}
+write(d, "agent.jsonl", [summ(dr.done["spawn"] + 10 * i, 2) for i in range(5)])
+with open(os.path.join(d, "scenario.jsonl"), "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"t": dr.done["spawn"] + 60, "step": "window_end"}) + "\n")
+ok, why = SC.judge_corridor(d)
+check("...alive at 100 but never met the horde (2 known at most) -> FAIL, said so", not ok and "never reached" in why, why)
+write(d, "agent.jsonl", [summ(dr.done["spawn"] + 10 * i, 9, 80) for i in range(5)])
+check("...met 9 at once, health 80 -> PASS", SC.judge_corridor(d)[0], SC.judge_corridor(d)[1])
+
+d = tempfile.mkdtemp(); srv = FakeServer()
 dr = SC.ScenarioDriver("server_restart", d, "Tom", log=lambda m: None)
 dr.tick(T, state(), srv)
 dr.tick(T + 301, state(), srv)
 check("server_restart: 300 s in -> stop then start the server, server_up marked",
       srv.stops == 1 and srv.starts == 1 and "server_up" in dr.done)
+d = tempfile.mkdtemp(); srv = FakeServer(); order = []
+dr = SC.ScenarioDriver("server_restart", d, "Tom", log=lambda m: None)
+srv.stop = lambda: order.append("stop"); srv.start = lambda: order.append("start")
+dr.hooks = {"before": lambda: order.append("before"), "after": lambda: order.append("after")}
+dr.tick(T, state(), srv); dr.tick(T + 301, state(), srv)
+check("...run_session's hooks round it: config away before the stop, back after the start",
+      order == ["before", "stop", "start", "after"], str(order))
 
 d = tempfile.mkdtemp(); srv = FakeServer()
 dr = SC.ScenarioDriver("overloaded_flee", d, "Tom", log=lambda m: None)
