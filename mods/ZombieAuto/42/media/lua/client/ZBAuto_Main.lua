@@ -222,7 +222,17 @@ function ZBAuto.quit(reason)
     if ZBAuto.quitting then return end
     ZBAuto.quitting = true
     if ZBAcq and ZBAcq.running then pcall(ZBAcq.stop) end   -- writes session_end
+    -- a death is counted when the new character is in (above). Dead and not yet
+    -- respawned at the quit (panel run 3, 2026-12-13: dead about 112 s in, at
+    -- time_up, deaths=0) still counts.
+    local p = getPlayer()
+    if ZBAuto.deadAt or (p and p:isDead()) then
+        ZBAuto.deaths = (ZBAuto.deaths or 0) + 1
+        ZBAuto.deadAt = nil
+        ZBAuto.deadAtEnd = true
+    end
     ZBAuto.status("quitting", "reason=" .. reason .. "\ndeaths=" .. tostring(ZBAuto.deaths or 0)
+        .. (ZBAuto.deadAtEnd and "\ndead_at_end=1" or "")
         .. (ZBAuto.buildOk and ("\nbuild_ok=" .. ZBAuto.buildOk) or ""))
     setGameSpeed(1)
     pauseSoundAndMusic()
