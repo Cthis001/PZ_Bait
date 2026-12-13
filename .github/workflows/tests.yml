@@ -44,3 +44,4 @@ jobs:
         run: |
           python learning/metrics/test_acquisition.py
           python learning/metrics/test_stuck.py
+          python learning/metrics/test_survival.py
