@@ -69,7 +69,14 @@ TOWNS = {"rosewood": [(7976, 11402, 0), (7822, 11286, 0), (8035, 11560, 0), (830
          # quietest in two live probes (20261203_100554_s1, …102057_s1): 0 seen in
          # 30 s and 60 s (Riverside 5 and 2, March Ridge 5 and 37). Its
          # spawnpoints.lua has one point; the other two are where Tom stood.
-         "irvington": [(1912, 14381, 0), (1890, 14399, 0), (1865, 14403, 0)]}
+         "irvington": [(1912, 14381, 0), (1890, 14399, 0), (1865, 14403, 0)],
+         # PLAN 3.4a: the M3 / tuning seed panel (SCORING_TEMPLATE Part 8), the 10
+         # poor_houses points of media/maps/Muldraugh, KY/spawnpoints.lua, in panel
+         # order. --start-at muldraugh:N starts at panel point N (0-9).
+         "muldraugh": [(10695, 9383, 0), (10819, 9437, 0), (10997, 9699, 0), (10776, 9764, 0),
+                       (10718, 9989, 0), (10911, 10037, 0), (10720, 10195, 0), (10637, 10267, 0),
+                       (10770, 10271, 0), (10721, 10630, 0)]}
+PANEL_TOWN = "muldraugh"
 # --probe-towns: the game's own spawnpoints.lua (42.22.2) for each map folder
 PROBE_TOWNS = {"Brandenburg": (2152, 6089, 0), "Ekron": (411, 9761, 0), "Echo Creek": (3573, 10899, 0),
                "Fallas Lake": (7213, 8288, 0), "Irvington": (1912, 14381, 0), "March Ridge": (9883, 12812, 0),
@@ -77,6 +84,9 @@ PROBE_TOWNS = {"Brandenburg": (2152, 6089, 0), "Ekron": (411, 9761, 0), "Echo Cr
                "Rosewood": (8303, 11689, 0)}
 PROBE_WAIT_S = 30
 START_NEAR = 300         # already this close to the start point: no teleport
+# a panel start (PLAN 3.4a) is exact: the server's own spawn is in Muldraugh, within
+# START_NEAR of most panel points, so with 300 no teleport would ever be sent
+PANEL_NEAR = 3
 LIFE_JUMP = 100           # Tom moved this far between two 1 Hz reads: a respawn
 # sprint v3 (20261130_191207_s1): a teleport sent while a reflex flee was mid-
 # sprint left every later walk "stopped" on its first tick, even to a shelf 1
@@ -113,8 +123,9 @@ class StartTracker:
     Rosewood deaths were within 120 tiles of the one start house, where each
     respawn was sent straight back. tick() returns the point to teleport to."""
 
-    def __init__(self, start, deaths_path=None):
+    def __init__(self, start, deaths_path=None, near=START_NEAR):
         self.points = list(start) if isinstance(start, list) else [start]
+        self.near = near
         self.start = self.points[0]
         self.deaths = []
         self.deaths_path = deaths_path
@@ -133,7 +144,7 @@ class StartTracker:
         self.first = True
 
     def _far(self, x, y):
-        return math.hypot(x - self.start[0], y - self.start[1]) > START_NEAR
+        return math.hypot(x - self.start[0], y - self.start[1]) > self.near
 
     def tick(self, me, now, in_game_s, zombie_dists=None):
         msg = None
@@ -208,10 +219,32 @@ class StartTracker:
                 pass
 
 def parse_start(v):
-    if v.lower() in TOWNS:
-        return TOWNS[v.lower()]
+    """TOWN (all its points, rotated by deaths), TOWN:N (its point N only) or X,Y,Z."""
+    v = v.strip().lower()
+    if v in TOWNS:
+        return TOWNS[v]
+    if ":" in v:
+        town, n = v.split(":", 1)
+        if town not in TOWNS or not n.isdigit() or int(n) >= len(TOWNS[town]):
+            raise ValueError(f"--start-at {v}: want TOWN:N with N 0-{len(TOWNS.get(town, [0])) - 1}")
+        return TOWNS[town][int(n)]
     x, y, z = (int(n) for n in v.split(","))
     return (x, y, z)
+
+
+def start_info(v):
+    """What a --start-at value means, for the log and result.json:
+    (info dict, StartTracker near radius, deaths file or None).
+    A panel start is exact (PANEL_NEAR) and keeps no death file: deaths in other
+    towns' runs must not move it, and runs on the panel must be repeatable."""
+    v = v.strip().lower()
+    pts = parse_start(v)
+    town = v.split(":", 1)[0]
+    info = {"arg": v, "points": pts if isinstance(pts, list) else [pts]}
+    if town == PANEL_TOWN:
+        info["panel"] = int(v.split(":", 1)[1]) if ":" in v else "all"
+        return info, PANEL_NEAR, None
+    return info, START_NEAR, START_DEATHS
 AUTORUN = os.path.join(LUA_DIR, "autorun.txt")
 STATUS = os.path.join(LUA_DIR, "autorun_status.txt")
 LEDGER = os.path.join(LUA_DIR, "acquisition_ledger.txt")
@@ -526,7 +559,16 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
     in_game_s, next_click = None, 0.0
     driver = None
     start_at = parse_start(args.start_at) if args.start_at else None
-    starter = StartTracker(start_at, START_DEATHS) if start_at else None
+    start_meta = None
+    if start_at:
+        start_meta, near, dpath = start_info(args.start_at)
+        starter = StartTracker(start_at, dpath, near)
+        p0 = starter.start
+        log(f"START: --start-at {start_meta['arg']}"
+            + (f" (Muldraugh panel point {start_meta['panel']})" if "panel" in start_meta else "")
+            + f": first start {p0[0]},{p0[1]},{p0[2]}, within {near} tiles counts as there")
+    else:
+        starter = None
     pt = getattr(args, "probe_towns", None)
     probe = ({"towns": [t for t in PROBE_TOWNS if not pt or t.lower().replace(" ", "") in pt], "i": 0,
               "cur": None, "next": 0.0, "wait": getattr(args, "probe_wait", PROBE_WAIT_S)}
@@ -877,6 +919,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
     result = {"run_id": run_id, "outcome": outcome, "minutes": args.minutes,
               "ledger_lines": sum(1 for l in new.splitlines() if l.strip()),
               "status": read_status(), "lives": []}
+    if start_meta:
+        result["start_at"] = start_meta
     st = result["status"]
     result["deaths"] = int(st.get("deaths") or st.get("respawned") or 0)
     result["build_ok"] = st.get("build_ok", "n/a" if not result["deaths"] else "unknown")
@@ -1028,7 +1072,8 @@ def main(argv=None):
                     help="teleport to each PROBE_TOWNS start (all, or those named) and log the zombies seen")
     ap.add_argument("--probe-wait", type=float, default=PROBE_WAIT_S, metavar="SECONDS")
     ap.add_argument("--start-at", default=None, metavar="TOWN|X,Y,Z",
-                    help=f"teleport Tom here each life ({', '.join(TOWNS)}): fresher loot than the spawn town")
+                    help=f"teleport Tom here each life ({', '.join(TOWNS)}; TOWN:N for one point, "
+                         f"muldraugh:0-9 = the M3 seed panel)")
     ap.add_argument("--kill-focus", action="store_true",
                     help="KILL LOOP: flee only from 4+ zombies, hunt the rest, damp food/water (T0 and agent)")
     ap.add_argument("--cam", action="store_true",
@@ -1091,6 +1136,11 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
+    if args.start_at:
+        try:
+            parse_start(args.start_at)
+        except ValueError as e:
+            ap.error(str(e))
     if args.pack and not args.clear_zombies:
         ap.error("--pack needs --clear-zombies (it rides on the per-life clear)")
     if args.give and not args.clear_zombies:

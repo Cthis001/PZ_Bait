@@ -361,6 +361,38 @@ st11.tick({"x": 10998, "y": 9700}, 200, 100)
 a, m = st11.tick({"x": 10998, "y": 9700}, 204, 100, [25.0])
 check("...quiet respawn (none within 12) -> the usual 10 s first", not a, m)
 
+# PLAN 3.4a: --start-at muldraugh:N, the 10-point M3 seed panel (SCORING_TEMPLATE Part 8)
+M = RS.TOWNS["muldraugh"]
+check("panel: 10 points, in Part 8 order", len(M) == 10 and M[0][:2] == (10695, 9383) and M[9][:2] == (10721, 10630), str(M))
+check("...muldraugh:N picks point N", all(RS.parse_start(f"muldraugh:{i}") == M[i] for i in range(10)))
+check("...upper case and spaces are fine", RS.parse_start(" Muldraugh:7 ") == M[7])
+for bad in ("muldraugh:10", "muldraugh:-1", "muldraugh:x", "nowhere:1"):
+    try:
+        RS.parse_start(bad)
+        check(f"...{bad} is refused", False)
+    except ValueError:
+        check(f"...{bad} is refused", True)
+check("...plain towns and X,Y,Z unchanged",
+      RS.parse_start("rosewood") == RS.TOWNS["rosewood"] and RS.parse_start("1,2,0") == (1, 2, 0))
+info, near, dp = RS.start_info("muldraugh:4")
+check("...a panel point: exact (3 tiles), no death file, logged as panel 4",
+      near == RS.PANEL_NEAR == 3 and dp is None and info["panel"] == 4 and info["points"] == [M[4]], str(info))
+info, near, dp = RS.start_info("muldraugh")
+check("...the whole panel: exact, no death file, panel 'all'", near == 3 and dp is None and info["panel"] == "all")
+info, near, dp = RS.start_info("rosewood")
+check("...other towns keep the 300 radius and the death file", near == 300 and dp == RS.START_DEATHS and "panel" not in info)
+sp = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+check("panel tracker: Tom at the server spawn 250 tiles off is NOT 'there'",
+      sp.tick({"x": M[4][0] + 150, "y": M[4][1] + 200}, 105, 100) == (False, None) and not sp.done)
+a, m = sp.tick({"x": M[4][0] + 150, "y": M[4][1] + 200}, 111, 100)
+check("...> 10 s in -> teleport to panel point 4", a == M[4] and "try 1" in m, str((a, m)))
+check("...landed in the tile's middle -> done", sp.tick({"x": M[4][0] + 0.5, "y": M[4][1] + 0.5}, 116, 100) == (False, None) and sp.done)
+check("...then walking 40 tiles off is not a new life", sp.tick({"x": M[4][0] + 40, "y": M[4][1]}, 300, 100) == (False, None))
+a, m = sp.tick({"x": M[4][0] + 250, "y": M[4][1] - 400}, 400, 100)
+check("...a respawn (a jump far off) -> a new life, back to the same point", not a and "new life" in (m or ""), str(m))
+a, m = sp.tick({"x": M[4][0] + 250, "y": M[4][1] - 400}, 411, 100)
+check("...and the teleport goes to point 4 again (no rotation)", a == M[4], str(a))
+
 # #6 PACK LEFT: a quiet end with Tom 30+ from the spawn point is "left"
 check("pack end: Tom 44 from where it was put -> left", RS.pack_end_kind((7824, 11326), (7811, 11284)) == "left")
 check("...12 from it -> quiet", RS.pack_end_kind((7819, 11292), (7811, 11284)) == "quiet")
