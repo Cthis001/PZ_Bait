@@ -364,11 +364,19 @@ def click_start(pids: set[int]) -> bool:
 
 # ------------------------------------------------------------------ files
 def read_status() -> dict:
-    try:
-        with open(STATUS, encoding="utf-8", errors="replace") as f:
-            return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
-    except OSError:
-        return {}
+    """The mod's status file. 3.4d baseline (20261213_015120_s1): a read while the
+    mod was rewriting it came back with no state, and the run ended 1 h 45 min in
+    as join_timeout. A read with no state is tried again once, 0.2 s later."""
+    for i in range(2):
+        try:
+            with open(STATUS, encoding="utf-8", errors="replace") as f:
+                st = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
+        except OSError:
+            st = {}
+        if st.get("state") or i:
+            return st
+        time.sleep(0.2)
+    return st
 
 
 def account(user: str) -> str:
@@ -557,6 +565,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
     cleared_at, clears, cleared_deaths, death_seen_t = None, 0, 0, 0.0
     pack = {"due": None, "t": None, "n": 0, "quiet": None, "count": 0, "spawned": 0, "killed": 0}
     in_game_s, next_click = None, 0.0
+    last_live = 0.0                       # last time the status said he was in game
     driver = None
     start_at = parse_start(args.start_at) if args.start_at else None
     start_meta = None
@@ -618,7 +627,11 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                     in_game_s = time.time() - (args.minutes - rejoin["left"]) * 60
                     log(f"rejoined {rejoin['back'] - rejoin['t']:.0f} s after the server came back")
             if state in ("", "joining", "creating", "disconnected"):
-                if time.time() - (rejoin.get("t") if driver and rejoin.get("t") else launch_s) > JOIN_TIMEOUT:
+                # the join window counts from the launch, a rejoin, or the last
+                # time he was seen in game (a bad read, or a drop, mid-run is
+                # not a launch that never joined: 20261213_015120_s1)
+                since = max(rejoin.get("t") if driver and rejoin.get("t") else launch_s, last_live)
+                if time.time() - since > JOIN_TIMEOUT:
                     outcome = "join_timeout"
                     log("never reached the game; giving up")
                     break
@@ -632,6 +645,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                     click_start(pids)            # harmless until the click-to-start screen
                     next_click = time.time() + CLICK_EVERY
                 continue
+            last_live = time.time()
 
             if in_game_s is None:
                 in_game_s = time.time()

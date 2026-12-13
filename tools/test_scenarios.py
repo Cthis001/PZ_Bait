@@ -393,6 +393,20 @@ check("...a respawn (a jump far off) -> a new life, back to the same point", not
 a, m = sp.tick({"x": M[4][0] + 250, "y": M[4][1] - 400}, 411, 100)
 check("...and the teleport goes to point 4 again (no rotation)", a == M[4], str(a))
 
+# 3.4d baseline (20261213_015120_s1): a status read mid-rewrite had no state -> join_timeout 1 h 45 min in
+_sd = _tf.mkdtemp()
+_old_status, _old_sleep = RS.STATUS, RS.time.sleep
+RS.STATUS = _os.path.join(_sd, "autorun_status.txt")
+open(RS.STATUS, "w").write("run_id=r1\n")                        # torn: the mod is rewriting it
+RS.time.sleep = lambda s: open(RS.STATUS, "w").write("run_id=r1\nstate=in_game\n")
+check("status read with no state -> read again once: in_game", RS.read_status().get("state") == "in_game")
+RS.time.sleep = lambda s: None
+open(RS.STATUS, "w").write("run_id=r1\n")
+check("...still no state on the second read -> returned as it is", RS.read_status() == {"run_id": "r1"})
+_os.remove(RS.STATUS)
+check("...no file -> {}", RS.read_status() == {})
+RS.STATUS, RS.time.sleep = _old_status, _old_sleep
+
 # #6 PACK LEFT: a quiet end with Tom 30+ from the spawn point is "left"
 check("pack end: Tom 44 from where it was put -> left", RS.pack_end_kind((7824, 11326), (7811, 11284)) == "left")
 check("...12 from it -> quiet", RS.pack_end_kind((7819, 11292), (7811, 11284)) == "quiet")

@@ -62,6 +62,11 @@ check("a long flee (waiting out a horde) -> not stuck (only the 6 s before it be
 ev = gap + [{"t": T0 + 201, "kind": "cmd", "seq": 999, "actions": [{"op": "idle", "seconds": 60}]},
             {"t": T0 + 359, "kind": "ack", "seq": 999, "status": "failed"}]
 check("a deliberate idle in flight -> not stuck", ST.compute(ev)["stuck_s"] <= 6.5, str(ST.compute(ev)))
+ev = gap + [{"t": T0 + 10, "kind": "cmd", "seq": 998, "actions": [{"op": "idle", "seconds": 60}]},
+            {"t": T0 + 30, "kind": "cmd", "seq": 1000, "actions": [{"op": "walk_to", "x": 1, "y": 1}]}]
+m = ST.compute(ev)
+check("3.4d baseline: an idle command NEVER acked ends at the next command -> the later gap is still stuck",
+      abs(m["stuck_s"] - 110) < 0.5 and m["live_s"] > 550, str(m))
 ev = gap + [{"t": T0 + 201, "kind": "goal", "goal": "flee_area", "prev": "loot_building"},
             {"t": T0 + 359, "kind": "goal", "goal": "loot_building", "prev": "flee_area"}]
 check("a flee_area goal in progress -> not stuck", ST.compute(ev)["stuck_s"] <= 6.5, str(ST.compute(ev)))
