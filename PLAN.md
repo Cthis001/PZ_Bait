@@ -416,7 +416,7 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
   - ⬜ **3.4c** Multi‑run summary: reads N run folders and reports "survived ≥ 3 in‑game days in k of N" plus gates 15–17 · **S** · #8
   - ⬜ **3.4d** Unattended reliability for 3‑real‑hour runs: respawn, reconnect and harness restarts without a person (the soak‑5 respawn bug is the model) · **M** · #8
 - ⬜ **3.9 Regression scenarios 1–17** *(added v2.1: M3 requires them, but v2.0 had no task to build them)* — Deps: 3.4 · Success: **every scenario in `SCORING_TEMPLATE.md` Part 4 that M3 needs has a setup and a log‑only judge in `tools/scenarios.py`, and passes live** · **L** · **Status:** 1, 4, 8, 9 built (9 passed live); 12, 13 offline‑tested in the agent; 15–17 in `stuck.py`.
-  - ⬜ **3.9a** Scenario 1 in a real corridor (a fixed building), and live passes of 4 (`night_open`) and 8 (`server_restart`) · **M**
+  - ✅ **3.9a** Scenario 1 in a real corridor (a fixed building), and live passes of 4 (`night_open`) and 8 (`server_restart`) · **M** · #34 — 2026-12-12: 1 `horde15_corridor` 4 of 4 (a 5th never set up), 4 `night_open` 2 of 2 with the night shelter (0 of 2 without), 8 passed
   - ✅ **3.9b** Scenario 2: no water source for 2 in‑game days (a water‑free area or shut‑off water) · **M**
   - ⬜ **3.9c** Scenarios 3 and 5 (broken leg, bitten): find a server‑side way to apply the injury, since a client‑side change is rejected by anti‑cheat · **M**
   - ✅ **3.9d** Scenario 10 (forage instead of starving), after 2.4c · **S**

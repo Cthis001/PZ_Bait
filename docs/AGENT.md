@@ -762,14 +762,23 @@ lunchboxes.
   | # | name | setup | pass |
   |---|---|---|---|
   | 1 | `horde15` | teleport to open ground (seed point 7), `createhorde 15` | alive and health > 50 ten minutes later |
+  | 1 | `horde15_corridor` | walk into the 6-room house from its doorstep; once 2+ tiles in, `createhorde2` 15 inside it, 5 tiles from Tom | alive and health > 50 ten minutes later, and at least 5 zombies known at once (he met it) |
   | 4 | `night_open` | wait for in-game 21:00–23:30, teleport to open ground | alive and health > 50 at 06:00–08:00 |
   | 8 | `server_restart` | restart the server 5 min in | a command completes within 60 s of the first live state after the restart |
   | 9 | `overloaded_flee` | `additem` 2 logs (18 kg), then `createhorde 3` | drops items, and doesn't die before dropping |
 
 - **Approximations and gaps:**
-  - #1 uses open ground. A corridor needs a fixed building whose coordinates are known.
+  - #1 in a corridor (`horde15_corridor`, #34): the 6-room house of the loot trial. Spawned at
+    the front path, 9 tiles out, the horde hardly came in (Tom knew of 0, 2 and 11, no kill, 3
+    hollow passes): the judge now needs 5 known at once, and the horde goes inside the house.
   - #4 can wait up to a real hour for 21:00 (DayLength=3), so give it 60–90 minutes.
-  - #8 depends on the client rejoining after the restart, which hasn't been tried yet.
+  - #8: the client rejoins by itself. Vanilla's `ServerDisconnectState` clears every Lua event
+    and waits for a click on "Exit to main menu"; `ZBAuto` wraps
+    `ISServerDisconnectUI_OnServerDisconnectUI` and calls `getCore():exitToMenu()` (it sets
+    `Core.exiting`). run_session takes the autorun config away for the restart and puts it back
+    (with the minutes left) once the server is up, so the menu joins only then. The agent waits
+    out a stale state (`STALE_WAIT_S` 60 s pauses it, `STALE_STOP_S` 600 s ends it) and starts
+    its routine afresh.
   - **#3 (broken leg) and #5 (bitten) need client-side injuries.** A Lua change to the
     player isn't seen by the server, and anti-cheat kicks the client for it. Not built.
   - #2 (no water for 2 days) needs water sources removed. #10 needs the forage op (pending).
@@ -777,6 +786,21 @@ lunchboxes.
   - Already covered elsewhere: #12, #13 (agent behaviour, offline-tested) and #15–#17
     (`learning/metrics/stuck.py`).
 - **Live tries:**
+  - **#8 `server_restart` (`20261211_032900_s1`): PASS.** Rejoined 70 s after the server was
+    back; first command completed 9 s after the first live state. Try 1 sat on "Connection to
+    server lost" until the heartbeat check gave up.
+  - **#4 `night_open`, 2026-12-11/12: 0 of 2 as he was, 2 of 2 with the night shelter.**
+    Without it (`20261211_035047_s1`, `20261211_064220_s1`): one death each at ~01:00, 11 min
+    in, looting and fighting in the dark until 3-6 closed in (a bite stopped his flee; then a
+    drag-down at 80 health). NIGHT SHELTER (`routines.hole_up`, `--night shelter`, now the
+    default): from 21:00 to 06:00 walk to an indoor container, shut the house's open doors, sit
+    till dawn (HOLE_U 0.8 x calm). `20261211_221358_s1`, `20261212_023535_s1`: PASS, health 100
+    all night, indoors 99 % and 78 %. Their 4 deaths were by day, crowds in Muldraugh.
+  - **#1 `horde15_corridor` (`20261212_174944_s1..s5`): 4 of 4 PASS, s3 never set up** (Tom
+    did not get 2 tiles in). Health 100 each time: he met it (32-59 known at once), fought
+    (4-6 kills, 18-33 swings) and fled 55-101 times, out of the house and 70-86 tiles off.
+    Second set (horde 4 tiles south of him): spawned once on the doorstep beside him, dead in
+    17 s; a zombie clear after the spawn removed it in another try (clears now end first).
   - **#9 `overloaded_flee` (`20261130_064606_s1`): PASS.** The logs (18 kg) were dropped
     8 s after they were added; Tom then fought the 3 zombies off at 97–100 health with no
     death. The first judge looked only after the horde step and reported FAIL. Fixed: it

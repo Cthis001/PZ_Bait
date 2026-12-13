@@ -92,8 +92,10 @@ for k in range(0, 100, 5):
 check("horde15_corridor: doorstep teleport, clears, no horde while he is still outdoors",
       srv.lines[0] == 'teleportto "Tom" 10807.5,10044.5,0' and not any("createhorde" in l for l in srv.lines), str(srv.lines[:2]))
 dr.tick(T + 101, inn, srv); dr.tick(T + 103, inn, srv)
-check("...indoors -> 15 spawned in the house 4 tiles from him with createhorde2 (not on him)",
-      srv.lines[-1] == "createhorde2 -x 10805 -y 10041 -z 0 -count 15 -radius 1", str(srv.lines[-1:]))
+check("...indoors and 2+ tiles in -> 15 spawned 5 tiles from him toward the middle with createhorde2",
+      srv.lines[-1] == "createhorde2 -x 10810 -y 10038 -z 0 -count 15 -radius 1", str(srv.lines[-1:]))
+check("into_area: from the doorway (10808,10042) the spawn stays inside the footprint",
+      SC.into_area((10808, 10042), SC.HOUSE_AREA, 5) == (10807, 10037), str(SC.into_area((10808, 10042), SC.HOUSE_AREA, 5)))
 check("...judged on survival with health > 50 from the spawn", "spawn" in dr.done)
 summ = lambda t, z, hp=100: {"t": t, "kind": "summary", "hp": hp, "dead": False, "zmap": z}
 write(d, "agent.jsonl", [summ(dr.done["spawn"] + 10 * i, 2) for i in range(5)])

@@ -82,6 +82,22 @@ def judge_survive_hp(min_hp, start_step):
     return judge
 
 
+def into_area(anchor, area, dist):
+    """A square `dist` tiles from anchor toward the middle of area, kept 1 tile
+    inside it (#34: spawned 4 tiles south of a Tom in the doorway, the horde
+    landed on the doorstep, outside, and had him in 17 s)."""
+    ax, ay = anchor[0], anchor[1]
+    x0, y0, x1, y1 = area
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    dx, dy = cx - ax, cy - ay
+    n = (dx * dx + dy * dy) ** 0.5
+    if n < 2:
+        dx, dy, n = 1.0, 0.0, 1.0            # in the middle: east
+    x = min(max(round(ax + dx / n * dist), x0 + 1), x1 - 1)
+    y = min(max(round(ay + dy / n * dist), y0 + 1), y1 - 1)
+    return int(x), int(y)
+
+
 CORRIDOR_MET = 5       # zombies he must have remembered at once for the trial to count
 
 
@@ -315,14 +331,21 @@ SCENARIOS = {
             {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
         ] + [
             {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
-             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(4)
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(2)
+            # 2 clears only, both before the anchor (60 s): a 4th clear at 95 s
+            # removed the horde that had just been spawned (third set, s1)
         ] + [
             # IN the house, 4 tiles from him: spawned 9 tiles out at the front path
             # (first set, 20261212_112224_s1..s3) they hardly came in -- Tom saw 0,
             # 2 and 11 of them, made no kill and passed at health 100 untested
-            {"name": "anchor", "after": "teleport", "delay": 60, "indoors": True, "quiet": True, "mark": True},
-            {"name": "spawn", "after": "anchor", "delay": 1, "where": ("anchor", 0, 4),
-             "server": "createhorde2 -x {x} -y {y} -z {z} -count 15 -radius 1"},
+            # and only once he is 2+ tiles in from every wall line of the footprint,
+            # with the horde 5 tiles from him toward the middle, inside it
+            # (second set 20261212_152901_s1..s3: 4 tiles south put it in another
+            # room, unseen, twice, and once on the doorstep with him in the doorway)
+            {"name": "anchor", "after": "teleport", "delay": 60, "indoors": True, "quiet": True,
+             "deep_in": HOUSE_AREA, "mark": True},
+            {"name": "spawn", "after": "anchor", "delay": 1, "where": ("anchor", 0, 0), "into": HOUSE_AREA,
+             "dist": 5, "server": "createhorde2 -x {x} -y {y} -z {z} -count 15 -radius 1"},
             {"name": "window_end", "after": "spawn", "delay": 600, "mark": True},
         ],
         "judge": judge_corridor,
@@ -455,6 +478,11 @@ class ScenarioDriver:
             w = (state or {}).get("world") or {}
             if w.get("indoors") is not True:
                 return False
+        if step.get("deep_in"):
+            me = (state or {}).get("self") or {}
+            x0, y0, x1, y1 = step["deep_in"]
+            if not (x0 + 2 <= me.get("x", -1) <= x1 - 2 and y0 + 2 <= me.get("y", -1) <= y1 - 2):
+                return False
         if "hour_in" in step:
             h = ((state or {}).get("world") or {}).get("hour")
             h0, h1 = step["hour_in"]
@@ -474,6 +502,8 @@ class ScenarioDriver:
                 continue
             if step.get("server"):
                 x, y, z = self._where(step.get("where", (0, 0, 0)))
+                if step.get("into") and self.anchor:
+                    x, y = into_area(self.anchor, step["into"], step.get("dist", 5))
                 line = step["server"].format(user=self.user, x=x, y=y, z=z)
                 if server:
                     server.command(line)
