@@ -331,7 +331,9 @@ SCENARIOS = {
             {"name": "teleport", "at": 20, "server": 'teleportto "{user}" {x}.5,{y}.5,{z}', "where": HOUSE_DOORSTEP},
         ] + [
             {"name": f"clear{k}", "after": "teleport", "delay": 5 + 30 * k, "where": HOUSE,
-             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(4)
+             "server": "removezombies -x {x} -y {y} -z {z} -radius 60 -reanimated true"} for k in range(2)
+            # 2 clears only, both before the anchor (60 s): a 4th clear at 95 s
+            # removed the horde that had just been spawned (third set, s1)
         ] + [
             # IN the house, 4 tiles from him: spawned 9 tiles out at the front path
             # (first set, 20261212_112224_s1..s3) they hardly came in -- Tom saw 0,
