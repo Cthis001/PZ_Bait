@@ -394,9 +394,9 @@ The model cannot emit anything else — Ollama's `format` constrains decoding, s
 - ✅ **2.3 Command reader + whitelist validator** — Deps: 2.1 · Success: **100 % of a 200‑case fuzz corpus rejected with a reason, zero Lua errors** · **M**.
 - 🟡 **2.4 Action translator** — Deps: 2.3, 1.3 · Success: **each of the 33 ops has an in‑game test producing the expected world change; ≥ 30/33 pass** · **L** · **[CP]**. · **Status:** 30 ops after the trim (29 + `till`), 28 built, 26 proven live. Open: `climb_window`, a real `harvest`, `forage`, `build` (#7).
   - ⬜ **2.4a** Prove `climb_window` live, with `smash_window` and `clear_glass` (stub‑tested only): stage an open, a locked and a smashed window in `ops_probe` · **S** · #7
-  - ⬜ **2.4b** Prove a real `harvest` live: a crop grown to harvestable (seeded plot left for its growth days, or a grown plant found in the world) · **S** · #7
-  - ⬜ **2.4c** Build the `forage` op on the search‑mode icon system (`ISSearchManager`); also unblocks scenario 10 · **M** · #7
-  - ⬜ **2.4d** Build the `build` op through the `ISBuildingObject` placement path (barricade first: it feeds `base_security`) · **M** · #7
+  - ✅ **2.4b** Prove a real `harvest` live: a crop grown to harvestable (seeded plot left for its growth days, or a grown plant found in the world) · **S** · #7
+  - ✅ **2.4c** Build the `forage` op on the search‑mode icon system (`ISSearchManager`); also unblocks scenario 10 · **M** · #7
+  - ✅ **2.4d** Build the `build` op through the `ISBuildingObject` placement path (barricade first: it feeds `base_security`) · **M** · #7
 - ✅ **2.5 Ack channel** — Deps: 2.4 · Success: every `seq` gets a terminal status within TTL; no orphans over 1 h · **S**.
 - 🟡 **2.6 Chat I/O** — Deps: 2.1, 1.4 · Success: round‑trip < 1 s, sender/channel preserved · **S** · **Status:** send is built (`say` op, 3 s spacing) and NV3 proved delivery; inbound chat is not yet read by the agent.
 - ✅ **2.7 T0 reflex layer** — Deps: 2.2, 2.4 · **[CP]** · Success: **with the Python agent stopped and Ollama not running, Tom survives ≥ 20 in‑game minutes in a moderate‑zombie street, eats/drinks on moodles, and reacts to a zombie entering 3 tiles within 200 ms** · **M** · *This test is the §2.3 invariant made executable.* · **Status:** met on live run 3 (183.6 in‑game minutes with Python off; every reaction within 100 ms). Drinking on a moodle not yet seen live; the op itself is proven.
