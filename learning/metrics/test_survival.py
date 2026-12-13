@@ -20,16 +20,19 @@ def check(name, ok, info=""):
 T0 = 1_000_000.0
 
 
-def summ(t, dead=False, age_h=None):
+def summ(t, dead=False, age_h=None, x=None, y=None):
     e = {"t": T0 + t, "kind": "summary", "hp": 0 if dead else 100, "dead": dead}
     if age_h is not None:
         e["age_h"] = age_h
+    if x is not None:
+        e["x"], e["y"] = x, y
     return e
 
 
-def life(t0, t1, age0, step=10, dh=1 / 360):
+def life(t0, t1, age0, step=10, dh=1 / 360, xy=None):
     """alive summaries every step s from t0 to t1; age_h grows dh per real s (DayLength=3: 1 game h = 2.5 real min -> 1/150)"""
-    return [summ(t, age_h=age0 + (t - t0) * dh) for t in range(int(t0), int(t1) + 1, step)]
+    return [summ(t, age_h=age0 + (t - t0) * dh, x=None if xy is None else xy[0] + (t - t0) / 100,
+                 y=None if xy is None else xy[1]) for t in range(int(t0), int(t1) + 1, step)]
 
 
 H = 1 / 150   # game hours per real second at DayLength=3 (1 in-game day = 1 real hour)
@@ -48,10 +51,21 @@ check("death after 1 in-game day -> days 1.0 (first life only), not M3",
       m["days_survived"] == 1.0 and not m["m3_days_ok"] and m["first_life_died"] and m["deaths"] == 1, str(m))
 check("...1 death in 180 real min = 0.17 per 30 -> D6 ok", m["deaths_per_30_min"] == 0.17 and m["d6_ok"], str(m))
 
-# soak 5: respawn seen only as age_h dropping, no dead summary
-ev = life(0, 600, 5.0, dh=H) + life(610, 1200, 0.0, dh=H)
+# soak 5: a respawn with no dead summary read -- a jump to a far spawn point.
+# age_h is the world clock (2026-12-13, 60 runs): it keeps climbing across a respawn.
+ev = life(0, 600, 5.0, dh=H, xy=(10718, 9989)) + life(610, 1200, 5.0 + 610 * H, dh=H, xy=(10997, 9699))
 m = SV.compute(ev)
-check("age_h drops with no dead summary -> counted as a death and a new life", m["deaths"] == 1 and m["lives"] == 2, str(m))
+check("a 370-tile jump with no dead summary -> counted as a death and a new life", m["deaths"] == 1 and m["lives"] == 2, str(m))
+ev = life(0, 30, 5.0, dh=H, xy=(10997, 9699)) + life(40, 1200, 5.0 + 40 * H, dh=H, xy=(10718, 9989))
+m = SV.compute(ev)
+check("...the --start-at teleport (a jump 40 s into the life) is not a death", m["deaths"] == 0 and m["lives"] == 1, str(m))
+ev = life(0, 1200, 5.0, dh=H, xy=(10718, 9989))
+m = SV.compute(ev)
+check("...walking (12 tiles over 20 min) is not a death", m["deaths"] == 0, str(m))
+ev = life(0, 600, 5.0, dh=H, xy=(10718, 9989)) + [summ(610, dead=True, x=10724, y=9989)] \
+    + life(620, 1200, 5.0 + 620 * H, dh=H, xy=(10997, 9699))
+m = SV.compute(ev)
+check("...a dead summary, then the far respawn -> one death, not two", m["deaths"] == 1 and m["lives"] == 2, str(m))
 
 # spawn deaths: dies 30 s into a life -> excluded from D6
 ev = life(0, 600, 0.0, dh=H) + [summ(610, dead=True)] + life(620, 650, 0.0, dh=H) + [summ(660, dead=True)] \

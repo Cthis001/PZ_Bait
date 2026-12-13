@@ -5,8 +5,13 @@ death rate against D6, from a run's agent.jsonl summaries (one every ~10 s).
     python learning/metrics/survival.py RUN_DIR
 
 Lives: a life ends at a dead summary, or -- soak 5 (20261130_171742_s1), the
-auto-respawn quicker than the log -- where age_h drops (a new character clock)
-with no dead summary between.
+auto-respawn quicker than the log -- where Tom jumps RESPAWN_JUMP+ tiles between
+two alive summaries with no dead summary between (a respawn lands on a spawn
+point far off). age_h is the world's clock, not the character's: it does not
+reset at a respawn (2026-12-13, checked on 60 runs), so it cannot mark a life.
+A harness teleport (--start-at) also jumps, but only at a life's start, before
+the agent's first summary of that life, or just after a respawn; a jump within
+JUMP_AFTER_START_S of the life's first summary is taken as that teleport.
 
 Days survived: the FIRST life's span in this run (age_h at its last alive
 summary minus age_h at its first), / 24. A spawn death (below) is skipped: the
@@ -28,6 +33,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stuck as ST  # noqa: E402
 
 SPAWN_DEATH_S = 60        # a death this soon after the life started is a spawn death
+RESPAWN_JUMP = 100        # tiles between two alive summaries: a respawn (run_session LIFE_JUMP)
+JUMP_AFTER_START_S = 90   # a jump this soon after a life's first summary is the start teleport
 D6_PER_30_MIN = 1.0       # PLAN D6: at most 1 death per 30 real minutes
 M3_DAYS = 3.0             # PLAN M3: survives >= 3 in-game days
 
@@ -46,14 +53,18 @@ def lives(ev):
                 cur = None
             continue
         age = e.get("age_h")
-        if cur is not None and age is not None and cur["age1"] is not None and age < cur["age1"] - 0.01:
+        xy = (e["x"], e["y"]) if e.get("x") is not None and e.get("y") is not None else None
+        if (cur is not None and xy and cur["xy"] and e["t"] - cur["t0"] > JUMP_AFTER_START_S
+                and ((xy[0] - cur["xy"][0]) ** 2 + (xy[1] - cur["xy"][1]) ** 2) ** 0.5 >= RESPAWN_JUMP):
             cur["died"] = True                   # a respawn with no dead summary read
             out.append(cur)
             cur = None
         if cur is None:
-            cur = {"t0": e["t"], "t1": e["t"], "age0": age, "age1": age, "died": False}
+            cur = {"t0": e["t"], "t1": e["t"], "age0": age, "age1": age, "died": False, "xy": xy}
         else:
             cur["t1"] = e["t"]
+            if xy:
+                cur["xy"] = xy
             if age is not None:
                 if cur["age0"] is None:
                     cur["age0"] = age
