@@ -7,6 +7,19 @@ Everything below was verified by running it, not recalled.
 > `docs/AGENT.md` and the GitHub Projects board. Machine-specific details moved to
 > `HANDOFF.local.md` (local only).
 
+> **2026-12-13 handoff (thread "farm, forage, build, boil water"; PRs 66 and 68-71 merged):**
+> - **Done:** skill ops proven live (forage, build, dismantle, mechanic, fire, boil, harvest);
+>   loot trial PLAN 3.3 10 of 10 (#9); regression scenarios 2, 10 (#35, #37) and 1, 4, 8
+>   (#34, PLAN 3.9a) pass live. Night shelter (`--night shelter`, routines.hole_up) is the
+>   default; the client rejoins after a server restart by itself.
+> - **Open problem seen on the way:** by day in Muldraugh Tom still dies to crowds (4 deaths in
+>   the two night-shelter runs, all horde / surrounded drag-downs) -- #42 / #54 territory.
+> - **Next plan task:** 3.4a (#29) start runs at the 10 Muldraugh panel points, then 3.4b-d
+>   (#30-#32) toward the M3 soak (3.4, #8). Remaining 3.9 work: 3.9c, 3.9e, 3.9f (#36, #38, #39).
+> - **How runs go:** the scenario and run commands are in `tools/scenarios.py` (each scenario's
+>   comment) and `docs/AGENT.md`; one game session at a time; re-judge with
+>   `python tools/scenarios.py --judge RUN NAME` or `--trials NAME DIRS...`.
+
 ---
 
 ## 1. What this is
