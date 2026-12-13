@@ -407,6 +407,18 @@ check("...walking on -> nothing", a is False and m is None, str((a, m)))
 a, m = sq.tick({"x": 10997, "y": 9699}, 900, 100)
 check("...a real respawn later is still a new life", "new life" in (m or ""), str(m))
 
+# 3.4d rerun, 06:15: one respawn read as two new lives 2 s apart (two spawn points)
+sr = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sr.tick({"x": M[4][0] + 0.5, "y": M[4][1] + 0.5}, 105, 100)
+sr.tick({"x": M[4][0] + 60, "y": M[4][1]}, 500, 100)
+a, m = sr.tick({"x": 10722, "y": 10630}, 600, 100)
+check("respawn read -> one new life", "new life" in (m or ""), str(m))
+a, m = sr.tick({"x": 10912, "y": 10038}, 602, 100)
+check("...a second far jump 2 s later is the same respawn (no second life, no death logged)",
+      a is False and m is None, str((a, m)))
+a, m = sr.tick({"x": 10912, "y": 10038}, 613, 100)
+check("...and the teleport follows as usual", a == M[4], str((a, m)))
+
 # 3.4d baseline (20261213_015120_s1): a status read mid-rewrite had no state -> join_timeout 1 h 45 min in
 _sd = _tf.mkdtemp()
 _old_status, _old_sleep = RS.STATUS, RS.time.sleep

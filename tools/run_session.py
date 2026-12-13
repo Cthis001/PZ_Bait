@@ -92,6 +92,7 @@ PANEL_NEAR = 3
 # landing was never seen as "there" and read as another respawn: 5 teleports
 # a life. A read within ARRIVE_R of where we just sent him is the landing.
 ARRIVE_R = 30
+RESPAWN_SETTLE_S = 15     # a second far jump this soon after a respawn read is the same respawn
 LIFE_JUMP = 100           # Tom moved this far between two 1 Hz reads: a respawn
 # sprint v3 (20261130_191207_s1): a teleport sent while a reflex flee was mid-
 # sprint left every later walk "stopped" on its first tick, even to a shelf 1
@@ -185,6 +186,11 @@ class StartTracker:
             self.last_pos = (x, y)
             return False, None
         if self.last_pos and self._far(x, y) and math.hypot(x - self.last_pos[0], y - self.last_pos[1]) > LIFE_JUMP:
+            if self.life_t is not None and now - self.life_t < RESPAWN_SETTLE_S and not self.done:
+                # the same respawn read twice while the client places him (3.4d rerun,
+                # 06:15: two "new life" lines 2 s apart, one respawn in agent.jsonl)
+                self.last_pos = (x, y)
+                return False, None
             self._died_at(self.last_pos)
             self.done, self.tries, self.life_t, self.busy_since = False, 0, now, None
             msg = f"START: a new life at {x:.0f},{y:.0f} (respawn); next start {self.start[0]},{self.start[1]}"
