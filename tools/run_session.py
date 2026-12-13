@@ -155,8 +155,11 @@ class StartTracker:
 
     def tick(self, me, now, in_game_s, zombie_dists=None):
         msg = None
-        # a bad landing (see LANDING_MAX_Z): that house counts as a death, go on at once
-        if (self.sent_at and now - self.sent_at <= LANDING_CHECK_S and zombie_dists is not None
+        # a bad landing (see LANDING_MAX_Z): that house counts as a death, go on at once.
+        # One start point (a panel point): there is nowhere else to go, and sending him
+        # back into the same crowd helps nothing (3.4d run 3, 09:00: tries 2-3 to the
+        # same point), so the reflexes handle it.
+        if (len(self.points) > 1 and self.sent_at and now - self.sent_at <= LANDING_CHECK_S and zombie_dists is not None
                 and me.get("x") is not None and not me.get("dead")
                 and math.hypot(me["x"] - self.sent_to[0], me["y"] - self.sent_to[1]) <= 30
                 and sum(1 for d in zombie_dists if d is not None and d <= LANDING_R) >= LANDING_MAX_Z):

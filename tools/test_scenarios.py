@@ -419,6 +419,14 @@ check("...a second far jump 2 s later is the same respawn (no second life, no de
 a, m = sr.tick({"x": 10912, "y": 10038}, 613, 100)
 check("...and the teleport follows as usual", a == M[4], str((a, m)))
 
+# 3.4d run 3, 09:00: a bad landing on a single panel point re-sent him to the same point twice
+sb = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sb.tick({"x": 10776, "y": 9764}, 105, 100)
+a, m = sb.tick({"x": 10776, "y": 9764}, 111, 100)
+a, m = sb.tick({"x": M[4][0] + 0.5, "y": M[4][1] + 0.5}, 115, 100, [3.0, 5.0, 8.0, 11.0])
+check("one start point, 4 zombies at the landing -> no re-teleport to the same point", a is False, str((a, m)))
+check("...no death recorded for it", sb.deaths == [], str(sb.deaths))
+
 # 3.4d baseline (20261213_015120_s1): a status read mid-rewrite had no state -> join_timeout 1 h 45 min in
 _sd = _tf.mkdtemp()
 _old_status, _old_sleep = RS.STATUS, RS.time.sleep
