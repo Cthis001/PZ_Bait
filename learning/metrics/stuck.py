@@ -141,8 +141,16 @@ def compute(ev):
 
     # in-flight intentional actions: excluded ops (cmd -> its terminal ack),
     # flee reflexes (reflex -> reflex_end), flee_area goals (goal -> next goal)
+    # A command never acked ends at the next command: a new command replaces the
+    # one in flight. 3.4d baseline (20261213_015120_s1): one unacked command in
+    # the first minute was excluded to the end of the run, so 98 % of the run was
+    # never checked for stuck time ("live min 3.8" of 105).
     open_cmd = {}
     for e in ev:
+        if e["kind"] == "cmd":
+            for s, t0 in open_cmd.items():
+                excluded.append((t0, e["t"]))
+            open_cmd = {}
         if e["kind"] == "cmd" and any(a.get("op") in EXCLUDED_OPS for a in e.get("actions", [])):
             open_cmd[e.get("seq")] = e["t"]
         elif e["kind"] in ("ack", "cmd_timeout") and e.get("seq") in open_cmd:

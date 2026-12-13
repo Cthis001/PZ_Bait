@@ -87,6 +87,12 @@ START_NEAR = 300         # already this close to the start point: no teleport
 # a panel start (PLAN 3.4a) is exact: the server's own spawn is in Muldraugh, within
 # START_NEAR of most panel points, so with 300 no teleport would ever be sent
 PANEL_NEAR = 3
+# 3.4d rerun (2026-12-13): after a teleport the harness sleeps 4 s and reads at
+# 1 Hz; the agent had walked him 4+ tiles off the panel point by then, so the
+# landing was never seen as "there" and read as another respawn: 5 teleports
+# a life. A read within ARRIVE_R of where we just sent him is the landing.
+ARRIVE_R = 30
+RESPAWN_SETTLE_S = 15     # a second far jump this soon after a respawn read is the same respawn
 LIFE_JUMP = 100           # Tom moved this far between two 1 Hz reads: a respawn
 # sprint v3 (20261130_191207_s1): a teleport sent while a reflex flee was mid-
 # sprint left every later walk "stopped" on its first tick, even to a shelf 1
@@ -139,6 +145,7 @@ class StartTracker:
             except (OSError, ValueError, TypeError):
                 self.deaths = []
         self.done, self.tries = False, 0
+        self.arrive = None                     # where the last teleport sent him, until seen there
         self.last_pos, self.life_t = None, None
         self.busy_since = None
         self.first = True
@@ -148,8 +155,11 @@ class StartTracker:
 
     def tick(self, me, now, in_game_s, zombie_dists=None):
         msg = None
-        # a bad landing (see LANDING_MAX_Z): that house counts as a death, go on at once
-        if (self.sent_at and now - self.sent_at <= LANDING_CHECK_S and zombie_dists is not None
+        # a bad landing (see LANDING_MAX_Z): that house counts as a death, go on at once.
+        # One start point (a panel point): there is nowhere else to go, and sending him
+        # back into the same crowd helps nothing (3.4d run 3, 09:00: tries 2-3 to the
+        # same point), so the reflexes handle it.
+        if (len(self.points) > 1 and self.sent_at and now - self.sent_at <= LANDING_CHECK_S and zombie_dists is not None
                 and me.get("x") is not None and not me.get("dead")
                 and math.hypot(me["x"] - self.sent_to[0], me["y"] - self.sent_to[1]) <= 30
                 and sum(1 for d in zombie_dists if d is not None and d <= LANDING_R) >= LANDING_MAX_Z):
@@ -160,6 +170,7 @@ class StartTracker:
             if self.tries < 5:
                 self.tries += 1
                 self.sent_at, self.sent_to = now, self.start
+                self.arrive = self.start
                 return self.start, (f"START: bad landing at {bad[0]},{bad[1]} ({LANDING_MAX_Z}+ zombies within "
                                     f"{LANDING_R}) -> teleportto {self.start} (try {self.tries})")
         if me.get("dead"):
@@ -167,11 +178,22 @@ class StartTracker:
                 self._died_at(self.last_pos)
             self.done, self.tries, self.life_t = False, 0, None
             self.last_pos = None
+            self.arrive = None
             return False, None
         x, y = me.get("x"), me.get("y")
         if x is None:
             return False, None
+        if self.arrive and math.hypot(x - self.arrive[0], y - self.arrive[1]) <= ARRIVE_R:
+            self.arrive = None                 # our own teleport landed: he is there
+            self.done = True
+            self.last_pos = (x, y)
+            return False, None
         if self.last_pos and self._far(x, y) and math.hypot(x - self.last_pos[0], y - self.last_pos[1]) > LIFE_JUMP:
+            if self.life_t is not None and now - self.life_t < RESPAWN_SETTLE_S and not self.done:
+                # the same respawn read twice while the client places him (3.4d rerun,
+                # 06:15: two "new life" lines 2 s apart, one respawn in agent.jsonl)
+                self.last_pos = (x, y)
+                return False, None
             self._died_at(self.last_pos)
             self.done, self.tries, self.life_t, self.busy_since = False, 0, now, None
             msg = f"START: a new life at {x:.0f},{y:.0f} (respawn); next start {self.start[0]},{self.start[1]}"
@@ -200,6 +222,7 @@ class StartTracker:
             self.tries += 1
             t = f"START: teleportto {self.start} (life start, try {self.tries})"
             self.sent_at, self.sent_to = now, self.start
+            self.arrive = self.start
             return self.start, (msg + "; " + t) if msg else t
         return False, msg
 
@@ -364,11 +387,19 @@ def click_start(pids: set[int]) -> bool:
 
 # ------------------------------------------------------------------ files
 def read_status() -> dict:
-    try:
-        with open(STATUS, encoding="utf-8", errors="replace") as f:
-            return dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
-    except OSError:
-        return {}
+    """The mod's status file. 3.4d baseline (20261213_015120_s1): a read while the
+    mod was rewriting it came back with no state, and the run ended 1 h 45 min in
+    as join_timeout. A read with no state is tried again once, 0.2 s later."""
+    for i in range(2):
+        try:
+            with open(STATUS, encoding="utf-8", errors="replace") as f:
+                st = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l)
+        except OSError:
+            st = {}
+        if st.get("state") or i:
+            return st
+        time.sleep(0.2)
+    return st
 
 
 def account(user: str) -> str:
@@ -557,6 +588,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
     cleared_at, clears, cleared_deaths, death_seen_t = None, 0, 0, 0.0
     pack = {"due": None, "t": None, "n": 0, "quiet": None, "count": 0, "spawned": 0, "killed": 0}
     in_game_s, next_click = None, 0.0
+    last_live = 0.0                       # last time the status said he was in game
     driver = None
     start_at = parse_start(args.start_at) if args.start_at else None
     start_meta = None
@@ -618,7 +650,11 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                     in_game_s = time.time() - (args.minutes - rejoin["left"]) * 60
                     log(f"rejoined {rejoin['back'] - rejoin['t']:.0f} s after the server came back")
             if state in ("", "joining", "creating", "disconnected"):
-                if time.time() - (rejoin.get("t") if driver and rejoin.get("t") else launch_s) > JOIN_TIMEOUT:
+                # the join window counts from the launch, a rejoin, or the last
+                # time he was seen in game (a bad read, or a drop, mid-run is
+                # not a launch that never joined: 20261213_015120_s1)
+                since = max(rejoin.get("t") if driver and rejoin.get("t") else launch_s, last_live)
+                if time.time() - since > JOIN_TIMEOUT:
                     outcome = "join_timeout"
                     log("never reached the game; giving up")
                     break
@@ -632,6 +668,7 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                     click_start(pids)            # harmless until the click-to-start screen
                     next_click = time.time() + CLICK_EVERY
                 continue
+            last_live = time.time()
 
             if in_game_s is None:
                 in_game_s = time.time()

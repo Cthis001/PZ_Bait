@@ -393,6 +393,54 @@ check("...a respawn (a jump far off) -> a new life, back to the same point", not
 a, m = sp.tick({"x": M[4][0] + 250, "y": M[4][1] - 400}, 411, 100)
 check("...and the teleport goes to point 4 again (no rotation)", a == M[4], str(a))
 
+# 3.4d rerun: the agent walked him 4+ tiles off the panel point before the first read
+# after the teleport -> read as a respawn, teleported 5 times a life
+sq = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sq.tick({"x": 10776, "y": 9764}, 105, 100)                       # respawned on another poor_houses point
+a, m = sq.tick({"x": 10776, "y": 9764}, 111, 100)
+check("panel respawn: teleport to point 4", a == M[4], str((a, m)))
+a, m = sq.tick({"x": M[4][0] + 4.5, "y": M[4][1] + 1.5}, 116, 100)
+check("...first read 5 tiles off the point (the agent walked) -> landed: no new life, no teleport",
+      a is False and m is None and sq.done, str((a, m)))
+a, m = sq.tick({"x": M[4][0] + 9, "y": M[4][1] + 1}, 117, 100)
+check("...walking on -> nothing", a is False and m is None, str((a, m)))
+a, m = sq.tick({"x": 10997, "y": 9699}, 900, 100)
+check("...a real respawn later is still a new life", "new life" in (m or ""), str(m))
+
+# 3.4d rerun, 06:15: one respawn read as two new lives 2 s apart (two spawn points)
+sr = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sr.tick({"x": M[4][0] + 0.5, "y": M[4][1] + 0.5}, 105, 100)
+sr.tick({"x": M[4][0] + 60, "y": M[4][1]}, 500, 100)
+a, m = sr.tick({"x": 10722, "y": 10630}, 600, 100)
+check("respawn read -> one new life", "new life" in (m or ""), str(m))
+a, m = sr.tick({"x": 10912, "y": 10038}, 602, 100)
+check("...a second far jump 2 s later is the same respawn (no second life, no death logged)",
+      a is False and m is None, str((a, m)))
+a, m = sr.tick({"x": 10912, "y": 10038}, 613, 100)
+check("...and the teleport follows as usual", a == M[4], str((a, m)))
+
+# 3.4d run 3, 09:00: a bad landing on a single panel point re-sent him to the same point twice
+sb = RS.StartTracker(M[4], None, RS.PANEL_NEAR)
+sb.tick({"x": 10776, "y": 9764}, 105, 100)
+a, m = sb.tick({"x": 10776, "y": 9764}, 111, 100)
+a, m = sb.tick({"x": M[4][0] + 0.5, "y": M[4][1] + 0.5}, 115, 100, [3.0, 5.0, 8.0, 11.0])
+check("one start point, 4 zombies at the landing -> no re-teleport to the same point", a is False, str((a, m)))
+check("...no death recorded for it", sb.deaths == [], str(sb.deaths))
+
+# 3.4d baseline (20261213_015120_s1): a status read mid-rewrite had no state -> join_timeout 1 h 45 min in
+_sd = _tf.mkdtemp()
+_old_status, _old_sleep = RS.STATUS, RS.time.sleep
+RS.STATUS = _os.path.join(_sd, "autorun_status.txt")
+open(RS.STATUS, "w").write("run_id=r1\n")                        # torn: the mod is rewriting it
+RS.time.sleep = lambda s: open(RS.STATUS, "w").write("run_id=r1\nstate=in_game\n")
+check("status read with no state -> read again once: in_game", RS.read_status().get("state") == "in_game")
+RS.time.sleep = lambda s: None
+open(RS.STATUS, "w").write("run_id=r1\n")
+check("...still no state on the second read -> returned as it is", RS.read_status() == {"run_id": "r1"})
+_os.remove(RS.STATUS)
+check("...no file -> {}", RS.read_status() == {})
+RS.STATUS, RS.time.sleep = _old_status, _old_sleep
+
 # #6 PACK LEFT: a quiet end with Tom 30+ from the spawn point is "left"
 check("pack end: Tom 44 from where it was put -> left", RS.pack_end_kind((7824, 11326), (7811, 11284)) == "left")
 check("...12 from it -> quiet", RS.pack_end_kind((7819, 11292), (7811, 11284)) == "quiet")

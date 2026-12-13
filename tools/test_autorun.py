@@ -179,6 +179,21 @@ check("status dead, still in game", status(S).get("state") == "dead" and S["quit
 S["ms"] += 11000; tick()
 check("quits 15 s after death", S["quit"] == 1)
 check("reason=died", status(S).get("reason") == "died", str(status(S)))
+check("...and the death is counted (dead_at_end): it never respawned", status(S).get("deaths") == "1"
+      and status(S).get("dead_at_end") == "1", str(status(S)))
+
+print("=== in game: dead in the last seconds, time-up before the respawn ===")
+# panel run 3 (2026-12-13): dead about 112 s in, at time_up -> deaths=0 in result.json
+lua, S = fresh(); S["files"]["zombie/autorun.txt"] = cfg_text(minutes="1", respawn="1")
+lua.execute("_PLAYER = { isDead = function() return _DEAD == true end }")
+lua.eval("_EV.OnGameStart")(); tick = lua.eval("_EV.OnTick")
+S["ms"] += 100; tick()
+S["ms"] += 55000; tick()
+lua.execute("_DEAD = true"); lua.eval("_EV.OnPlayerDeath")(None)
+S["ms"] += 1000; tick()
+S["ms"] += 10000; tick(); tick()
+check("quits at time-up with the death counted", S["quit"] == 1 and status(S).get("reason") == "time_up"
+      and status(S).get("deaths") == "1" and status(S).get("dead_at_end") == "1", str(status(S)))
 
 print("=== in game: manual launch (no config) does nothing ===")
 lua, S = fresh()
