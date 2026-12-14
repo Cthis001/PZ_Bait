@@ -2511,6 +2511,27 @@ Tests: `tools/test_bridge.py` FURNITURE (couch between Tom and the zombie, couch
 zombie's square, boxed in -> `no_route`, adjacent, plain walk unchanged);
 `agent/test_agent.py` GO GIVE-UP. Not yet validated live.
 
+## Healing that cannot act (#75, 2026-12-14)
+
+Point 9 proof run `20261213_100709_s1`: after a bite one scratch was left open with no rag,
+bandage or shirt left. `features()["bleeding"]` counts open wounds, so heal_self scored 0.9 on
+its "strip a shirt and rip it" branch, but the routine strips only for the bleeding flag: 242
+routine ends with no command, Tom held still 80 min next to water, hp 60 -> 4, death at 2 h 42.
+
+- `--heal` (agent/utility.py HEAL TACTIC), default **both**: *able* -- heal_self scores only when
+  its routine can act (a real bleed, or a clean bandage or rag for an open wound; curtains are
+  left to loot because they flicker in and out of view); *backoff* -- a failed heal_self scores
+  0 for 60 s (`heal_idle`).
+- Sprints: 36 x 9 min over 3 rounds (plain packs; `--wound-test` drops carried dressings;
+  `--wound-test` with packs stopped after the first undressed wound). The stall never came back
+  in any arm, orig included (it needs hours of calm, real hunger and a looted-out area), so no
+  arm separated; deaths orig 1, able 0, backoff 2, both 1, all to packs.
+- Proof run `20261214_071846_s1` (both, 190 min, point 9): stuck 1.24 % (was 79.3 %), longest
+  64 s (was 3085 s), heal_self 30 s in total, no failed heal; a bite at 148.6 min was dressed
+  and food, shelter, flee and water ran after it (life survived the last 41 min). 3 deaths,
+  all crowds at endurance 0-1 (#42, #54); first life 1.84 days (baseline 2.67). Gate 17 failed
+  (14.3 switches per in-game h, flee_area thrash: #79).
+
 ## Not yet measured against PLAN
 
 - **3.3:** met 2026-12-10, **10 of 10** (`tools/scenarios.py --trials loot_house
