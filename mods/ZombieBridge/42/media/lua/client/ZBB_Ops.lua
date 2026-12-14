@@ -130,12 +130,24 @@ function O.worn(p, it)
     return ok and v == true
 end
 
---- Food Tom may eat as it is: not rotten, not raw "DangerousUncooked" food
+--- Food that feeds: it lowers hunger. A cigarillo or cigarettes are Food to the
+-- game (isFood) but have no hunger value (#77: point 9 proof run, the eat reflex
+-- "ate" a Base.Cigarillo 324 times in 130 min while hunger rose to 0.92, and
+-- find_food stayed damped because food_n was 1). javap 42.23 Food.getHungChange():
+-- negative = less hungry. A getter error keeps the old behaviour (counts as food).
+function O.nourishes(it)
+    local ok, h = pcall(function() return it:getHungChange() end)
+    if not ok or type(h) ~= "number" then return true end
+    return h < 0
+end
+
+--- Food Tom may eat as it is: it feeds (O.nourishes), not rotten, not raw "DangerousUncooked" food
 -- (sausage, chicken, dead mouse: food sickness), not poison. Live (food-cap
 -- check): Tom died of a slow health drain with no zombie near, carrying raw
 -- sausage, a dead mouse and bugs, after the eat reflex had run 6 times.
 function O.safeFood(it)
     if not it or not it:isFood() then return false end
+    if not O.nourishes(it) then return false end
     local ok, bad = pcall(function()
         if it:isRotten() then return true end
         if it:isbDangerousUncooked() and not it:isCooked() then return true end

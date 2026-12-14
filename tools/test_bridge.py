@@ -225,7 +225,8 @@ function _item(ft, w, food)
         getID = function() return id end,
         isRotten = function() return false end, isbDangerousUncooked = function() return false end,
         isCooked = function() return false end, isPoison = function() return false end,
-        getPoisonPower = function() return 0 end, getUnhappyChange = function() return 0 end }
+        getPoisonPower = function() return 0 end, getUnhappyChange = function() return 0 end,
+        getHungChange = function() return food == true and -0.1 or 0 end }
 end
 _PARTS = {}
 _PLAYER = {
@@ -2958,6 +2959,23 @@ inv = json.loads(lua.eval("ZBB.State.build(_PLAYER)"))["inventory"]
 check("state: a raw dead mouse is NOT food to the agent (unsafe_food, so it is junk)",
       inv and not inv[0].get("food") and inv[0].get("unsafe_food"), str(inv[:1]))
 check("the loot Food tag skips raw meat and bugs", lua.eval("ZBB.Ops.safeFood(_INV[1])") is False)
+# #77 (point 9 proof run): the only "food" carried was a Base.Cigarillo (isFood, no hunger
+# value); the eat reflex picked it 324 times in 130 min and find_food stayed damped
+reset_reflex(inv="{ _food('Base.Cigarillo') }", moods="{ HUNGRY = 1 }")
+lua.execute("_INV[1].getHungChange = function() return 0 end")
+check("#77: only a cigarillo (no hunger value) -> the eat reflex does not 'eat' it", reval() is None)
+inv = json.loads(lua.eval("ZBB.State.build(_PLAYER)"))["inventory"]
+check("#77: state: a cigarillo is neither food nor unsafe_food",
+      inv and not inv[0].get("food") and not inv[0].get("unsafe_food"), str(inv[:1]))
+check("#77: the loot Food tag skips a cigarillo", lua.eval("ZBB.Ops.safeFood(_INV[1])") is False)
+reset_reflex(inv="{ _food('Base.Cigarillo'), _food('Base.Apple') }", moods="{ HUNGRY = 1 }")
+lua.execute("_INV[1].getHungChange = function() return 0 end; ZBB.State.events = {}")
+k = reval()
+ev = [e for e in json.loads(lua.eval("ZBB.State.build(_PLAYER)"))["events"] if e["t"] == "reflex"]
+check("#77: a cigarillo and an apple -> eats the APPLE", k == "eat" and ev and ev[-1].get("item") == "Base.Apple", str((k, ev[-1:])))
+reset_reflex(inv="{ _food('Base.Apple') }", moods="{ HUNGRY = 1 }")
+lua.execute("_INV[1].getHungChange = nil")
+check("#77: no hunger getter -> old behaviour (still food, eats it)", reval() == "eat")
 
 reset_reflex(inv="{ _thing('Base.Bandage', { bandage = true }), _thing('Base.WaterBottle', { water = 1.0 }) }",
              moods="{ THIRST = 2 }")
