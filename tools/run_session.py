@@ -1184,6 +1184,9 @@ def main(argv=None):
     ap.add_argument("--heal", default="both", choices=("orig", "able", "backoff", "both"),
                     help="#75 A/B: able -- heal_self scores only when its routine can act; backoff -- a failed "
                          "heal_self scores 0 for 60 s; both (agent/utility.py HEAL TACTIC)")
+    ap.add_argument("--switch", default="orig", choices=("orig", "hold", "commit"),
+                    help="#79 A/B: hold -- the aware-chaser count is held at its peak for 15 s; commit -- a "
+                         "flee_area once picked holds 15 s unless its routine ends (agent/utility.py SWITCH TACTIC)")
     ap.add_argument("--wound-test", action="store_true",
                     help="#75 A/B only: calm and not bleeding, Tom drops every bandage and rag he carries, "
                          "so a scratch stays open with nothing to dress it (agent/routines.py WOUND TEST); "
@@ -1231,6 +1234,7 @@ def main(argv=None):
     os.environ["ZB_REST"] = args.rest
     os.environ["ZB_NIGHT"] = args.night
     os.environ["ZB_HEAL"] = args.heal
+    os.environ["ZB_SWITCH"] = args.switch
     os.environ["ZB_WOUND_TEST"] = "1" if args.wound_test else "0"
     os.environ["ZB_WINDOW"] = args.window
     os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"

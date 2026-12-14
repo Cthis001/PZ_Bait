@@ -1997,6 +1997,54 @@ ctx.state["inventory"].append({"id": "Base.RippedSheets", "n": 2, "bandage": Tru
 check("...never while really bleeding", list(R.wound_test(ctx)) == [])
 R.WOUND_TEST = False
 
+# SWITCH TACTIC (#79): point 9 proof run 20261214_071846_s1, densest stretch -- unarmed,
+# health 100, hunger 0.48, thirst 0.36, a known water source far off; one aware zombie at
+# 8 tiles and 6 more out past 10 (pressure ~2.5), a second aware one at 14-17 tiles stepping in and out of CHASE_SIGHT every 2 s.
+def _st79(second_in):
+    st = base_state(self__stats={"hunger": 0.48, "thirst": 0.36})
+    zs = [{"id": 1, "x": 108.5, "y": 200.5, "dist": 8.0, "reach": True, "aware": True},
+          {"id": 2, "x": 100.5, "y": 186.5 if second_in else 183.5, "dist": 14.0 if second_in else 17.0,
+           "reach": True, "aware": True}]
+    st["vision"]["zombies"] = zs
+    st["vision"]["zombies_within_30"] = 8
+    return st
+
+
+def _replay79(tactic, secs=60, step=1.0):
+    U.SWITCH_TACTIC = tactic
+    sel = U.Selector(U.load_weights()); w = World(); picks = []
+    sel.current, sel.switched_at = "find_water", 900.0
+    for i in range(int(secs / step)):
+        now = 1000.0 + i * step
+        f = U.features(_st79((i // 2) % 2 == 0), w)
+        g, _ = sel.choose(f, routine_done=False, now=now)
+        picks.append(g)
+    U.SWITCH_TACTIC = "orig"
+    return sum(1 for a, b in zip(picks, picks[1:]) if a != b), picks
+
+
+_f = U.features(_st79(True), World())
+check("SWITCH #79 setup: two aware within 15 -> chasers 2, unarmed chased", _f["chasers"] == 2 and U.chased_unarmed(_f))
+_n_orig, _p = _replay79("orig")
+check("...orig: flee_area <-> find_water every chaser flicker (>= 10 switches a minute)", _n_orig >= 10, str((_n_orig, _p)))
+_n_hold, _p = _replay79("hold")
+check("...hold: the flicker no longer moves the goal (<= 2 switches, flee kept)",
+      _n_hold <= 2 and _p[-1] == "flee_area", str((_n_hold, _p)))
+_n_com, _p = _replay79("commit")
+check("...commit: at most one switch in and out per FLEE_HOLD_S", _n_com <= 2 * 60 / U.FLEE_HOLD_S + 1 and _n_com < _n_orig,
+      str((_n_com, _p)))
+U.SWITCH_TACTIC = "hold"
+_sel = U.Selector(U.load_weights())
+_a = _sel.hold_chasers({"chasers": 2}, 0.0)["chasers"]; _b = _sel.hold_chasers({"chasers": 0}, 10.0)["chasers"]
+_c = _sel.hold_chasers({"chasers": 0}, 16.0)["chasers"]; _d = _sel.hold_chasers({"chasers": 1}, 16.0)["chasers"]
+check("...hold_chasers: peak kept 15 s, then the count falls to what is seen", (_a, _b, _c, _d) == (2, 2, 0, 1), str((_a, _b, _c, _d)))
+U.SWITCH_TACTIC = "commit"
+_sel = U.Selector(U.load_weights()); _sel.current, _sel.switched_at = "flee_area", 1000.0
+_f = U.features(base_state(self__stats={"hunger": 0.9, "thirst": 0.0}), World())
+check("...commit: a finished flee routine still hands over at once",
+      _sel.choose(dict(_f), routine_done=True, now=1001.0)[0] != "flee_area")
+U.SWITCH_TACTIC = "orig"
+
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
 sys.exit(1 if FAILS else 0)

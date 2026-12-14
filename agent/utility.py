@@ -144,6 +144,20 @@ PRESSURE_FALL_S = 15.0
 # out of view and flipped heal 1.38 <-> 0 within 13 s; loot_building takes them down
 # (make_bandages) when nothing is near.
 HEAL_TACTIC = os.environ.get("ZB_HEAL", "both")
+# SWITCH TACTIC (#79, A/B behind run_session --switch). Point 9 proof run
+# (20261214_071846_s1, gate 17 FAIL 14.3/in-game h): 118 of 163 switches were
+# flee_area <-> find_food / find_water / loot_building, 53 of them round trips
+# inside 60 s (median 7 s), all interrupts, never a routine end. Unarmed at full
+# health, the raw "chasers" count went 2 -> 1 -> 2 as one aware zombie stepped
+# in and out of CHASE_SIGHT: CHASED_FLEE (0.8) came and went with it, flee
+# 1.1-1.4 <-> 0.3-0.5 against needs at 1.0 -- a 0.5+ lead each way, so the
+# dwell bypass (DWELL_BYPASS, flee >= 0.9) let both directions through.
+#   orig    as above
+#   hold    chasers held at its peak for CHASE_HOLD_S (Selector.hold_chasers),
+#           as pressure is: a chaser stepping out of sight for a moment changes nothing
+#   commit  a flee_area picked holds for FLEE_HOLD_S unless its routine ends
+SWITCH_TACTIC = os.environ.get("ZB_SWITCH", "orig")
+CHASE_HOLD_S, FLEE_HOLD_S = 15.0, 15.0
 NOT_BUILT = {"craft_item": "no useful recipe chosen yet"}
 
 
@@ -415,6 +429,20 @@ class Selector:
         f["pressure"] = p
         return f
 
+    def hold_chasers(self, f: dict, now: float = None) -> dict:
+        """SWITCH TACTIC hold (#79): f["chasers"] as a peak-hold over CHASE_HOLD_S
+        (calling twice at one moment changes nothing)."""
+        if "chasers" not in f:
+            return f
+        now = time.time() if now is None else now
+        n = f["chasers"]
+        peak, t = getattr(self, "_ch", None), getattr(self, "_cht", None)
+        if peak is None or n >= peak or now - t > CHASE_HOLD_S:
+            self._ch, self._cht = n, now
+        else:
+            f["chasers"] = peak
+        return f
+
     def scores(self, f: dict) -> dict:
         u = urgencies(f)
         return {g: self.w[g] * u[g] for g in GOALS}
@@ -423,6 +451,8 @@ class Selector:
         now = time.time() if now is None else now
         if "pressure_raw" in f and "pressure" not in f:
             self.smooth(f, now)
+        if SWITCH_TACTIC == "hold":
+            self.hold_chasers(f, now)
         s = self.scores(f)
         self.last_scores = s
         best = max(GOALS, key=lambda g: s[g])
@@ -438,6 +468,10 @@ class Selector:
         if (cur in NEED_GOALS and best == "flee_area" and not routine_done
                 and "near10" in f and f["near10"] == 0 and f.get("chasers", 0) == 0
                 and s.get(cur, 0) >= NEED_HOLD_MIN and s[best] < s[cur] + NEED_FLEE_LEAD):
+            return cur, s
+        # SWITCH TACTIC commit (#79): a flee once picked runs FLEE_HOLD_S
+        if (SWITCH_TACTIC == "commit" and cur == "flee_area" and not routine_done
+                and now - getattr(self, "switched_at", -1e9) < FLEE_HOLD_S):
             return cur, s
         dwelling = cur is not None and now - getattr(self, "switched_at", -1e9) < MIN_DWELL_S
         urgent = (s[best] - s.get(cur, 0) >= DWELL_BYPASS       # a real need jumped (thirst 0.9)
