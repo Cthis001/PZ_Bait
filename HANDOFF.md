@@ -7,6 +7,16 @@ Everything below was verified by running it, not recalled.
 > `docs/AGENT.md` and the GitHub Projects board. Machine-specific details moved to
 > `HANDOFF.local.md` (local only).
 
+> **2026-12-14 handoff (thread "Fix heal_self stall"; PR 78):**
+> - **Done:** #75. heal_self scores only when its routine can act, and backs off 60 s after a
+>   failure (`--heal both`, the default; agent/utility.py HEAL TACTIC). Point 9 proof run
+>   20261214_071846_s1: stuck 1.24 % (was 79 %), longest 64 s, no heal hold; a bite was dressed
+>   and food, shelter and water ran after it. Plan and results: docs/ISSUE_75_PLAN.md.
+> - **Learned:** 9-minute sprints can't reach the stall (32 tried, 3 forcing levels); it needs
+>   hours of calm, real hunger and a looted-out area. `--wound-test` exists for future heal A/Bs.
+> - **Open:** gate 17 thrash at point 9 (#79), cigarillo counted as food (#77), crowd deaths
+>   (#42, #54: all 3 deaths in the proof run).
+>
 > **2026-12-13 handoff (thread "Muldraugh panel runs"; PRs 73-74 merged):**
 > - **Done:** PLAN 3.4a-d (#29-#32). `--start-at muldraugh:N` starts at seed panel point N (0-9,
 >   checked against `spawnpoints.lua`). `gate_report.py` prints days survived, deaths and D6 per run, and

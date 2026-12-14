@@ -548,6 +548,30 @@ def _test_calm(ctx):
     return not any(z["dist"] <= 20 for z in ctx.state["vision"].get("zombies", []))
 
 
+# WOUND TEST (#75 A/B only, --wound-test): the stall needs an open wound with
+# nothing to dress it, which a 9-minute pack sprint rarely leaves (8 sprints, 0
+# stalls: T0 dressed every wound in 20-100 s). Calm and not really bleeding, Tom
+# drops every bandage and rag he carries at the start of loot, food, water, heal
+# and rest routines (at most each WOUND_TEST_S), so a pack's scratch stays open.
+WOUND_TEST = os.environ.get("ZB_WOUND_TEST") == "1"
+WOUND_TEST_S = 20
+
+
+def wound_test(ctx):
+    if not WOUND_TEST or time.time() - getattr(ctx.world, "wound_test_at", 0) < WOUND_TEST_S:
+        return
+    if not _test_calm(ctx) or any(b.get("bleeding") and not b.get("bandaged")
+                                  for b in me(ctx).get("body", [])):
+        return
+    ids = sorted({i["id"] for i in ctx.state.get("inventory", [])
+                  if (i.get("bandage") or i.get("rag")) and i.get("in") != "worn"})
+    if not ids:
+        return
+    ctx.world.wound_test_at = time.time()
+    res = yield [{"op": "drop_items", "filter": {"items": ids[:16], "max_count": 100}}]
+    ctx.log("wound_test", items=ids[:16], status=res and res[0].get("status"))
+
+
 def tire_test(ctx):
     if not TIRE_TEST or time.time() - getattr(ctx.world, "tire_test_at", 0) < TEST_EVERY_S:
         return
@@ -580,6 +604,7 @@ def window_test(ctx):
 
 
 def loot_building(ctx):
+    yield from wound_test(ctx)          # A/B forcing only (#75)
     yield from tire_test(ctx)           # A/B forcing only (#5)
     yield from window_test(ctx)         # A/B forcing only (#22)
     yield from _skills.skill_test(ctx)  # A/B forcing only (skill routines)
@@ -600,6 +625,7 @@ FAR_WATER = 2000.0            # tiles: any remembered clean source beats dying o
 
 
 def find_water(ctx):
+    yield from wound_test(ctx)          # A/B forcing only (#75)
     yield from fetch_dropped(ctx)       # #59: the bat by the fence before the long walk
     if any(i.get("water", 0) > 0 for i in ctx.state.get("inventory", [])):
         res = yield [{"op": "drink"}]
@@ -686,6 +712,7 @@ def pantry_target(ctx):
 
 
 def find_food(ctx):
+    yield from wound_test(ctx)          # A/B forcing only (#75)
     yield from fetch_dropped(ctx)       # #59
     food = first_item(ctx, lambda i: i.get("food"))
     if food and ctx.state["self"].get("stats", {}).get("hunger", 0) > 0.1:
@@ -755,9 +782,21 @@ def unbandaged_wound(ctx):
                                           or b.get("deep_wound")) for b in ctx.state["self"].get("body", []))
 
 
+HEAL_IDLE_S = 60             # HEAL TACTIC backoff (#75): a failed heal_self scores 0 this long
+
+
 def heal_self(ctx):
     """Bandage open wounds, then swap dirty bandages for clean ones (user:
     healing is slowed with dirty rags -- keep worn rags clean)."""
+    yield from wound_test(ctx)          # A/B forcing only (#75)
+    done = yield from _heal_self(ctx)
+    if not done and U.HEAL_TACTIC in ("backoff", "both"):
+        ctx.world.heal_idle_until = time.time() + HEAL_IDLE_S
+        ctx.log("heal_idle", s=HEAL_IDLE_S)
+    return done
+
+
+def _heal_self(ctx):
     done = False
     if unbandaged_wound(ctx):
         if bandage_count(ctx) == 0:
@@ -807,6 +846,7 @@ def _rest_clear(ctx):
 
 
 def rest(ctx):
+    yield from wound_test(ctx)          # A/B forcing only (#75)
     if unbandaged_wound(ctx) or dirty_bandaged(ctx):
         yield from heal_self(ctx)
     # A SAFE PLACE (c10 s1: 'not_clear' 3 times at health 13): walk away from

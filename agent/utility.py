@@ -127,6 +127,23 @@ PACK_HP, PACK_FIGHT, PACK_FIGHT_TOP, PACK_FLEE_FROM = 70.0, 0.7, 4.5, 3.5
 # control 20261207_032144 5.2, 1 death, 33.9, 7 left. pack is the default.
 EVADE_TACTIC = os.environ.get("ZB_EVADE", "pack")
 PRESSURE_FALL_S = 15.0
+# HEAL TACTIC (#75, A/B behind run_session --heal). Point 9 proof run
+# (20261213_100709_s1): after a bite T0 had used every rag; one scratch was left
+# OPEN, nothing to dress it carried. "bleeding" (flag OR open) put heal_self on its
+# "strip a shirt and rip it" branch at 0.9, but the routine strips only for the
+# bleeding FLAG -- it ended at once with no command, 242 times in 80 min, and won
+# again each time over food, water (1 tile away) and loot: hp 60 -> 4, death.
+#   orig     as above
+#   able     heal_self scores only when its routine can act: a real bleed, or a
+#            clean bandage or rag to dress an open wound
+#   backoff  a heal_self routine that fails scores 0 for HEAL_IDLE_S (routines)
+#   both     able + backoff
+# Sprints (32 x 9 min, 2026-12-14): the stall never came back in any arm, even forced;
+# no arm died more. both: the cause gated, a fail-safe behind it -- proved by one
+# 3-hour run at panel point 9. Curtains are NOT in the able gate: they came in and
+# out of view and flipped heal 1.38 <-> 0 within 13 s; loot_building takes them down
+# (make_bandages) when nothing is near.
+HEAL_TACTIC = os.environ.get("ZB_HEAL", "both")
 NOT_BUILT = {"craft_item": "no useful recipe chosen yet"}
 
 
@@ -185,6 +202,10 @@ def features(st: dict, world=None) -> dict:
         # at 0.5 and the fight at 0.7: 424 instant routine ends, 7 min on one tile.
         # fight_zombies sets world.fight_idle_until when it finds nothing to act on.
         "fight_idle": bool(world and getattr(world, "fight_idle_until", 0) > time.time()),
+        # HEAL TACTIC backoff (#75): heal_self failed a moment ago
+        "heal_idle": bool(world and getattr(world, "heal_idle_until", 0) > time.time()),
+        # the bleeding FLAG alone: what make_bandages strips a shirt for (#75)
+        "bleed_now": any(b.get("bleeding") and not b.get("bandaged") for b in me.get("body", [])),
         # an OPEN wound drains too (ZBB_Ops.woundOpen; crowd c8 s1 died of a scratch)
         "bleeding": any((b.get("bleeding") or b.get("open")) and not b.get("bandaged") for b in me.get("body", [])),
         "rags": sum(i["n"] for i in inv if i.get("rag") and i.get("in") != "worn"),
@@ -216,6 +237,20 @@ def features(st: dict, world=None) -> dict:
                                and c.get("type") not in ("corpse", "campfire")),
     }
     return f
+
+
+def heal_can_act(f: dict) -> bool:
+    """HEAL TACTIC able (#75): would routines.heal_self do anything? It dresses an
+    unbandaged wound with a clean bandage or a rag it rips (curtains: see HEAL_TACTIC);
+    a dirty bandage only on a real bleed; it swaps dirty bandages given a clean one or
+    a rag; with nothing at all it strips a shirt only for a real bleed."""
+    stuff = f["bandages"] > 0 or f["rags"] > 0
+    bleed = f.get("bleed_now", f["bleeding"])
+    if f["wounded"] and (stuff or (f["any_bandage"] > 0 and bleed)):
+        return True
+    if f["dirty_bandaged"] and stuff:
+        return True
+    return bool(bleed)
 
 
 def urgencies(f: dict) -> dict:
@@ -305,6 +340,10 @@ def urgencies(f: dict) -> dict:
         "mechanic": (MECHANIC_U * calm if "mechanic" in SKILLS and f.get("cars", 0) > 0 else 0.0),
         "hole_up": (HOLE_U * max(calm, HOLE_CALM_FLOOR) if NIGHT_TACTIC == "shelter" and f.get("night") else 0.0),
     }
+    if HEAL_TACTIC in ("able", "both") and not heal_can_act(f):
+        u["heal_self"] = 0.0
+    if HEAL_TACTIC in ("backoff", "both") and f.get("heal_idle"):
+        u["heal_self"] = 0.0
     if f.get("endur", 0) >= REST_EN:
         u["fight_zombies"] *= REST_FIGHT_DAMP
     if KILL_FOCUS:

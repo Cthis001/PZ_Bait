@@ -1898,6 +1898,105 @@ a = next(R.window_test(ctx))
 check("WINDOW TEST: climbs the open window in reach", a[0] == {"op": "climb_window", "x": 110, "y": 200, "z": 0}, str(a))
 R.WINDOW_TEST = False
 
+# HEAL TACTIC (#75): point 9 proof run, 84.9 min -- one scratch OPEN and unbandaged, the rest
+# dressed with dirty rags, nothing carried to dress it; hunger 0.64, a known water source near
+def _st75(**kw):
+    st = base_state(self__health=60, self__stats={"hunger": 0.64, "thirst": 0.12})
+    st["self"]["body"] = [
+        {"part": "Hand_L", "bandaged": True, "bandage_dirty": True, "bleeding": False},
+        {"part": "Hand_R", "bandaged": True, "bandage_dirty": True, "bleeding": False, "glass": True},
+        {"part": "UpperArm_L", "bandaged": False, "scratched": True, "open": True, "bleeding": False},
+        {"part": "Head", "bandaged": True, "bandage_dirty": True, "bleeding": False}]
+    st["inventory"] = [{"id": "Base.Cigarillo", "n": 1, "food": True}]
+    st["vision"]["containers"] = [{"x": 103, "y": 200, "z": 0, "n": 3, "searched": False}]
+    for k, v in kw.items():
+        st["self"][k] = v
+    return st
+
+
+def _heal75(tactic, st=None, world=None):
+    U.HEAL_TACTIC = tactic
+    w = world or World()
+    st = st or _st75()
+    f = U.features(st, w); f["pressure"] = 0.0
+    return U.urgencies(f), f, w
+
+
+_u, _f, _ = _heal75("orig")
+ctx = R.Ctx(World()); ctx.state = _st75()
+try:
+    next(R.heal_self(ctx)); _res = "yielded"
+except StopIteration as e:
+    _res = e.value
+check("HEAL #75 orig: open scratch, nothing to dress it -> heal_self leads (0.9) and its routine sends nothing",
+      max(_u, key=_u.get) == "heal_self" and _u["heal_self"] >= 0.9 and _res is False, str((_u["heal_self"], _res)))
+_u, _f, _ = _heal75("able")
+check("...able: heal_self scores 0, so food / water / loot lead", _u["heal_self"] == 0.0
+      and max(_u, key=_u.get) in ("find_food", "find_water", "loot_building"), str(_u))
+_st = _st75(); _st["inventory"].append({"id": "Base.RippedSheets", "n": 1, "bandage": True})
+_u, _, _ = _heal75("able", _st)
+check("...able: a clean bandage carried -> heal_self scores again", _u["heal_self"] >= 0.8, str(_u["heal_self"]))
+_st = _st75(); _st["inventory"].append({"id": "Base.Tshirt_White", "n": 1, "rag": True})
+_u, _, _ = _heal75("able", _st)
+check("...able: a rag carried -> heal_self scores", _u["heal_self"] >= 0.8, str(_u["heal_self"]))
+_st = _st75(); _st["vision"]["exits"] = [{"type": "window", "x": 105, "y": 200, "z": 0, "curtains": True}]
+_u, _, _ = _heal75("able", _st)
+check("...able: curtains in view alone -> 0 (they flicker in and out of view; loot takes them down)",
+      _u["heal_self"] == 0.0, str(_u["heal_self"]))
+_st = _st75(); _st["self"]["body"][2]["bleeding"] = True
+_u, _, _ = _heal75("able", _st)
+check("...able: a REAL bleed with nothing -> still 0.9+ (strip a shirt and rip it)", _u["heal_self"] >= 0.9, str(_u["heal_self"]))
+_st = _st75(); _st["inventory"].append({"id": "Base.BandageDirty", "n": 1, "bandage": True, "dirty": True})
+_u, _, _ = _heal75("able", _st)
+check("...able: only a dirty bandage, no real bleed -> 0 (the routine refuses it)", _u["heal_self"] == 0.0, str(_u["heal_self"]))
+# backoff: the failed routine sets heal_idle_until; heal_self scores 0 until it passes
+U.HEAL_TACTIC = "backoff"
+_logs = []
+ctx = R.Ctx(World()); ctx.state = _st75(); ctx.log = lambda k, **kw: _logs.append(k)
+try:
+    next(R.heal_self(ctx))
+except StopIteration:
+    pass
+_u, _, _ = _heal75("backoff", world=ctx.world)
+check("...backoff: a failed heal_self logs heal_idle and then scores 0",
+      "heal_idle" in _logs and _u["heal_self"] == 0.0, str((_logs, _u["heal_self"])))
+ctx.world.heal_idle_until = 0
+_u, _, _ = _heal75("backoff", world=ctx.world)
+check("...backoff over -> heal_self scores again", _u["heal_self"] >= 0.9, str(_u["heal_self"]))
+U.HEAL_TACTIC = "orig"
+_logs = []
+ctx = R.Ctx(World()); ctx.state = _st75(); ctx.log = lambda k, **kw: _logs.append(k)
+try:
+    next(R.heal_self(ctx))
+except StopIteration:
+    pass
+check("...orig: no heal_idle", "heal_idle" not in _logs and not getattr(ctx.world, "heal_idle_until", 0), str(_logs))
+# selector replay: heal_self routine ends at once, 10 times in a row
+for _tac, _want in (("orig", True), ("able", False), ("both", False)):
+    U.HEAL_TACTIC = _tac
+    _sel = U.Selector(U.load_weights()); _w = World(); _picks = []
+    _w.heal_idle_until = 0
+    for _i in range(10):
+        _f = U.features(_st75(), _w); _f["pressure"] = 0.0
+        _g, _ = _sel.choose(_f, routine_done=True, now=1000.0 + _i * 30)
+        _picks.append(_g)
+    check(f"...replay {_tac}: heal_self held every pick = {_want}", all(p == "heal_self" for p in _picks) == _want, str(_picks))
+U.HEAL_TACTIC = "orig"
+# WOUND TEST (#75 A/B forcing): calm, not bleeding -> drop every bandage and rag carried
+R.WOUND_TEST = True
+ctx = R.Ctx(World()); ctx.state = _st75()
+ctx.state["inventory"] += [{"id": "Base.RippedSheets", "n": 2, "bandage": True},
+                           {"id": "Base.Tshirt_White", "n": 1, "rag": True},
+                           {"id": "Base.Tshirt_DefaultTEXTURE", "n": 1, "rag": True, "in": "worn"}]
+a = next(R.wound_test(ctx))
+check("WOUND TEST: drops carried bandages and rags, not worn clothes",
+      a[0]["op"] == "drop_items" and a[0]["filter"]["items"] == ["Base.RippedSheets", "Base.Tshirt_White"], str(a))
+check("...not again within WOUND_TEST_S", list(R.wound_test(ctx)) == [])
+ctx = R.Ctx(World()); ctx.state = _st75(); ctx.state["self"]["body"][2]["bleeding"] = True
+ctx.state["inventory"].append({"id": "Base.RippedSheets", "n": 2, "bandage": True})
+check("...never while really bleeding", list(R.wound_test(ctx)) == [])
+R.WOUND_TEST = False
+
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
 sys.exit(1 if FAILS else 0)
