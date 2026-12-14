@@ -45,7 +45,7 @@ Behind `ZB_HEAL` / `run_session --heal`, so the arms can be sprinted:
 6. handoff.md (repo HANDOFF.md note + project file).
 
 ## Outcome (2026-12-14)
-- Sprints: 36 x 9 min, 3 rounds (plain; --wound-test; --wound-test + calm after the wound).
+- Sprints: 32 x 9 min, 3 rounds (plain; --wound-test; --wound-test + calm after the wound).
   No stall in any arm, orig included, so no arm separated. The able gate's curtain check
   thrashed (heal 1.38 <-> 0 in 13 s) and was taken out. Default: both.
 - Proof run 20261214_071846_s1 (both, 190 min): stuck 1.24 % (79.3 %), longest 64 s (3085 s),

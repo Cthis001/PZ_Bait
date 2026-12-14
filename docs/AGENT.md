@@ -2522,7 +2522,7 @@ routine ends with no command, Tom held still 80 min next to water, hp 60 -> 4, d
   its routine can act (a real bleed, or a clean bandage or rag for an open wound; curtains are
   left to loot because they flicker in and out of view); *backoff* -- a failed heal_self scores
   0 for 60 s (`heal_idle`).
-- Sprints: 36 x 9 min over 3 rounds (plain packs; `--wound-test` drops carried dressings;
+- Sprints: 32 x 9 min over 3 rounds (plain packs; `--wound-test` drops carried dressings;
   `--wound-test` with packs stopped after the first undressed wound). The stall never came back
   in any arm, orig included (it needs hours of calm, real hunger and a looted-out area), so no
   arm separated; deaths orig 1, able 0, backoff 2, both 1, all to packs.

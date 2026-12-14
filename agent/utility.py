@@ -138,7 +138,7 @@ PRESSURE_FALL_S = 15.0
 #            clean bandage or rag to dress an open wound
 #   backoff  a heal_self routine that fails scores 0 for HEAL_IDLE_S (routines)
 #   both     able + backoff
-# Sprints (36 x 9 min, 2026-12-14): the stall never came back in any arm, even forced;
+# Sprints (32 x 9 min, 2026-12-14): the stall never came back in any arm, even forced;
 # no arm died more. both: the cause gated, a fail-safe behind it -- proved by one
 # 3-hour run at panel point 9. Curtains are NOT in the able gate: they came in and
 # out of view and flipped heal 1.38 <-> 0 within 13 s; loot_building takes them down
