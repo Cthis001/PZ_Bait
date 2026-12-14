@@ -2532,6 +2532,21 @@ routine ends with no command, Tom held still 80 min next to water, hp 60 -> 4, d
   all crowds at endurance 0-1 (#42, #54); first life 1.84 days (baseline 2.67). Gate 17 failed
   (14.3 switches per in-game h, flee_area thrash: #79).
 
+## Non-food "food" (#77, 2026-12-14)
+
+Point 9 proof run (#75 log): from 31 min on the only Food item carried was a `Base.Cigarillo`
+(`isFood()`, script `HungerChange = 0.0`). The bridge flagged it `food`, so the T0 eat reflex
+picked it 324 times (about every 25 s) for 130 min while hunger rose to 0.92, and `food_n` = 1
+kept find_food at x0.6.
+
+- `ZBB.Ops.nourishes(it)`: Food counts only if `getHungChange() < 0` (javap 42.23.0; a getter
+  error keeps the old behaviour). `safeFood` requires it, so the eat reflex, the `eat` op and the
+  loot Food tag skip cigarillos and single cigarettes; `ZBB_State` sends them as neither `food`
+  nor `unsafe_food`.
+- A bug fix, not a dev choice, so no A/B: 9-min sprints can't reach the shape (30+ min with only
+  a cigarillo). Tests: `tools/test_bridge.py` #77 (no eat, state flags, loot tag, apple over
+  cigarillo, missing getter), `agent/test_agent.py` #77 (food_n 0, find_food at full urgency).
+
 ## Not yet measured against PLAN
 
 - **3.3:** met 2026-12-10, **10 of 10** (`tools/scenarios.py --trials loot_house

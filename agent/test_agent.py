@@ -1907,7 +1907,7 @@ def _st75(**kw):
         {"part": "Hand_R", "bandaged": True, "bandage_dirty": True, "bleeding": False, "glass": True},
         {"part": "UpperArm_L", "bandaged": False, "scratched": True, "open": True, "bleeding": False},
         {"part": "Head", "bandaged": True, "bandage_dirty": True, "bleeding": False}]
-    st["inventory"] = [{"id": "Base.Cigarillo", "n": 1, "food": True}]
+    st["inventory"] = [{"id": "Base.Cigarillo", "n": 1, "food": True}]   # as the bridge sent it before #77
     st["vision"]["containers"] = [{"x": 103, "y": 200, "z": 0, "n": 3, "searched": False}]
     for k, v in kw.items():
         st["self"][k] = v
@@ -1930,6 +1930,11 @@ except StopIteration as e:
     _res = e.value
 check("HEAL #75 orig: open scratch, nothing to dress it -> heal_self leads (0.9) and its routine sends nothing",
       max(_u, key=_u.get) == "heal_self" and _u["heal_self"] >= 0.9 and _res is False, str((_u["heal_self"], _res)))
+# #77: since the fix the bridge no longer flags the cigarillo as food -> food_n 0, find_food undamped
+_st = _st75(); _st["inventory"] = [{"id": "Base.Cigarillo", "n": 1}]
+_u77, _f77, _ = _heal75("able", _st)
+check("#77: cigarillo not food -> food_n 0 and find_food at full urgency (not x0.6)",
+      _f77["food_n"] == 0 and _u77["find_food"] >= 0.99 and max(_u77, key=_u77.get) == "find_food", str(_u77))
 _u, _f, _ = _heal75("able")
 check("...able: heal_self scores 0, so food / water / loot lead", _u["heal_self"] == 0.0
       and max(_u, key=_u.get) in ("find_food", "find_water", "loot_building"), str(_u))

@@ -236,7 +236,8 @@ local function putInventory(p)
         local c = it:getCondition()
         if c and (a.cond == nil or c < a.cond) then a.cond = c end
         -- food = SAFE to eat as it is; rotten/raw/poison food is junk to the agent
-        if it:isFood() then
+        -- no hunger value (cigarillo, cigarettes; #77) = not food at all, nor junk food
+        if it:isFood() and not (ZBB.Ops and ZBB.Ops.nourishes and not ZBB.Ops.nourishes(it)) then
             if ZBB.Ops and ZBB.Ops.safeFood then
                 if ZBB.Ops.safeFood(it) then a.food = true else a.unsafe_food = true end
             else a.food = true end
