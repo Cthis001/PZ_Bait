@@ -1160,6 +1160,9 @@ def main(argv=None):
     ap.add_argument("--heal", default="orig", choices=("orig", "able", "backoff", "both"),
                     help="#75 A/B: able -- heal_self scores only when its routine can act; backoff -- a failed "
                          "heal_self scores 0 for 60 s; both (agent/utility.py HEAL TACTIC)")
+    ap.add_argument("--wound-test", action="store_true",
+                    help="#75 A/B only: calm and not bleeding, Tom drops every bandage and rag he carries, "
+                         "so a scratch stays open with nothing to dress it (agent/routines.py WOUND TEST)")
     ap.add_argument("--window", default="retry", choices=("orig", "retry"),
                     help="#22 A/B: retry -- smash a window that shut again after opening; try the next window "
                          "when one can't be reached (agent/routines.py WINDOW TACTIC)")
@@ -1203,6 +1206,7 @@ def main(argv=None):
     os.environ["ZB_REST"] = args.rest
     os.environ["ZB_NIGHT"] = args.night
     os.environ["ZB_HEAL"] = args.heal
+    os.environ["ZB_WOUND_TEST"] = "1" if args.wound_test else "0"
     os.environ["ZB_WINDOW"] = args.window
     os.environ["ZB_TIRE_TEST"] = "1" if args.tire_test else "0"
     os.environ["ZB_WINDOW_TEST"] = "1" if args.window_test else "0"

@@ -1980,6 +1980,20 @@ for _tac, _want in (("orig", True), ("able", False), ("both", False)):
         _picks.append(_g)
     check(f"...replay {_tac}: heal_self held every pick = {_want}", all(p == "heal_self" for p in _picks) == _want, str(_picks))
 U.HEAL_TACTIC = "orig"
+# WOUND TEST (#75 A/B forcing): calm, not bleeding -> drop every bandage and rag carried
+R.WOUND_TEST = True
+ctx = R.Ctx(World()); ctx.state = _st75()
+ctx.state["inventory"] += [{"id": "Base.RippedSheets", "n": 2, "bandage": True},
+                           {"id": "Base.Tshirt_White", "n": 1, "rag": True},
+                           {"id": "Base.Tshirt_DefaultTEXTURE", "n": 1, "rag": True, "in": "worn"}]
+a = next(R.wound_test(ctx))
+check("WOUND TEST: drops carried bandages and rags, not worn clothes",
+      a[0]["op"] == "drop_items" and a[0]["filter"]["items"] == ["Base.RippedSheets", "Base.Tshirt_White"], str(a))
+check("...not again within WOUND_TEST_S", list(R.wound_test(ctx)) == [])
+ctx = R.Ctx(World()); ctx.state = _st75(); ctx.state["self"]["body"][2]["bleeding"] = True
+ctx.state["inventory"].append({"id": "Base.RippedSheets", "n": 2, "bandage": True})
+check("...never while really bleeding", list(R.wound_test(ctx)) == [])
+R.WOUND_TEST = False
 
 print()
 print("ALL AGENT TESTS PASSED" if not FAILS else f"{len(FAILS)} FAILED: {FAILS}")
