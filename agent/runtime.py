@@ -368,7 +368,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     os.makedirs(a.run_dir, exist_ok=True)
     agent = Agent(Bridge(), a.run_dir, U.load_weights(a.weights), os.path.join(a.run_dir, "agent.jsonl"))
-    agent.log("start", weights=agent.sel.w)
+    agent.log("start", weights=agent.sel.w, heal=U.HEAL_TACTIC)
     try:
         agent.run(a.minutes, os.path.join(a.run_dir, "agent_stop"))
     finally:

@@ -755,9 +755,20 @@ def unbandaged_wound(ctx):
                                           or b.get("deep_wound")) for b in ctx.state["self"].get("body", []))
 
 
+HEAL_IDLE_S = 60             # HEAL TACTIC backoff (#75): a failed heal_self scores 0 this long
+
+
 def heal_self(ctx):
     """Bandage open wounds, then swap dirty bandages for clean ones (user:
     healing is slowed with dirty rags -- keep worn rags clean)."""
+    done = yield from _heal_self(ctx)
+    if not done and U.HEAL_TACTIC in ("backoff", "both"):
+        ctx.world.heal_idle_until = time.time() + HEAL_IDLE_S
+        ctx.log("heal_idle", s=HEAL_IDLE_S)
+    return done
+
+
+def _heal_self(ctx):
     done = False
     if unbandaged_wound(ctx):
         if bandage_count(ctx) == 0:
