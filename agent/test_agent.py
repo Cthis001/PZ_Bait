@@ -1941,7 +1941,8 @@ _u, _, _ = _heal75("able", _st)
 check("...able: a rag carried -> heal_self scores", _u["heal_self"] >= 0.8, str(_u["heal_self"]))
 _st = _st75(); _st["vision"]["exits"] = [{"type": "window", "x": 105, "y": 200, "z": 0, "curtains": True}]
 _u, _, _ = _heal75("able", _st)
-check("...able: curtains 5 tiles off -> heal_self scores (it takes them down)", _u["heal_self"] >= 0.8, str(_u["heal_self"]))
+check("...able: curtains in view alone -> 0 (they flicker in and out of view; loot takes them down)",
+      _u["heal_self"] == 0.0, str(_u["heal_self"]))
 _st = _st75(); _st["self"]["body"][2]["bleeding"] = True
 _u, _, _ = _heal75("able", _st)
 check("...able: a REAL bleed with nothing -> still 0.9+ (strip a shirt and rip it)", _u["heal_self"] >= 0.9, str(_u["heal_self"]))
@@ -1974,6 +1975,7 @@ check("...orig: no heal_idle", "heal_idle" not in _logs and not getattr(ctx.worl
 for _tac, _want in (("orig", True), ("able", False), ("both", False)):
     U.HEAL_TACTIC = _tac
     _sel = U.Selector(U.load_weights()); _w = World(); _picks = []
+    _w.heal_idle_until = 0
     for _i in range(10):
         _f = U.features(_st75(), _w); _f["pressure"] = 0.0
         _g, _ = _sel.choose(_f, routine_done=True, now=1000.0 + _i * 30)

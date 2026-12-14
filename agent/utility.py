@@ -135,11 +135,15 @@ PRESSURE_FALL_S = 15.0
 # again each time over food, water (1 tile away) and loot: hp 60 -> 4, death.
 #   orig     as above
 #   able     heal_self scores only when its routine can act: a real bleed, or a
-#            clean bandage, rag or curtain (HEAL_CURTAIN_R) to dress an open wound
+#            clean bandage or rag to dress an open wound
 #   backoff  a heal_self routine that fails scores 0 for HEAL_IDLE_S (routines)
 #   both     able + backoff
-HEAL_TACTIC = os.environ.get("ZB_HEAL", "orig")
-HEAL_CURTAIN_R = 15.0
+# Sprints (36 x 9 min, 2026-12-14): the stall never came back in any arm, even forced;
+# no arm died more. both: the cause gated, a fail-safe behind it -- proved by one
+# 3-hour run at panel point 9. Curtains are NOT in the able gate: they came in and
+# out of view and flipped heal 1.38 <-> 0 within 13 s; loot_building takes them down
+# (make_bandages) when nothing is near.
+HEAL_TACTIC = os.environ.get("ZB_HEAL", "both")
 NOT_BUILT = {"craft_item": "no useful recipe chosen yet"}
 
 
@@ -202,9 +206,6 @@ def features(st: dict, world=None) -> dict:
         "heal_idle": bool(world and getattr(world, "heal_idle_until", 0) > time.time()),
         # the bleeding FLAG alone: what make_bandages strips a shirt for (#75)
         "bleed_now": any(b.get("bleeding") and not b.get("bandaged") for b in me.get("body", [])),
-        "curtain_near": any(e.get("type") == "window" and e.get("curtains")
-                            and math.hypot(e["x"] - me.get("x", 0), e["y"] - me.get("y", 0)) <= HEAL_CURTAIN_R
-                            for e in vis.get("exits", []) if "x" in e and "y" in e),
         # an OPEN wound drains too (ZBB_Ops.woundOpen; crowd c8 s1 died of a scratch)
         "bleeding": any((b.get("bleeding") or b.get("open")) and not b.get("bandaged") for b in me.get("body", [])),
         "rags": sum(i["n"] for i in inv if i.get("rag") and i.get("in") != "worn"),
@@ -240,12 +241,12 @@ def features(st: dict, world=None) -> dict:
 
 def heal_can_act(f: dict) -> bool:
     """HEAL TACTIC able (#75): would routines.heal_self do anything? It dresses an
-    unbandaged wound with a clean bandage, a rag it rips or a curtain it takes down;
+    unbandaged wound with a clean bandage or a rag it rips (curtains: see HEAL_TACTIC);
     a dirty bandage only on a real bleed; it swaps dirty bandages given a clean one or
     a rag; with nothing at all it strips a shirt only for a real bleed."""
     stuff = f["bandages"] > 0 or f["rags"] > 0
     bleed = f.get("bleed_now", f["bleeding"])
-    if f["wounded"] and (stuff or f.get("curtain_near") or (f["any_bandage"] > 0 and bleed)):
+    if f["wounded"] and (stuff or (f["any_bandage"] > 0 and bleed)):
         return True
     if f["dirty_bandaged"] and stuff:
         return True
