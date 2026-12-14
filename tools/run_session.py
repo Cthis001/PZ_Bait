@@ -288,6 +288,13 @@ PACK_LIVE_MAX = 14           # --pack: spawned - killed cap (lost packs pile up)
 PACK_LEFT_R = 30
 
 
+def undressed_wound(sj: dict) -> bool:
+    """WOUND TEST CALM (#75): a part hurt and not bandaged."""
+    return any(not b.get("bandaged") and (b.get("open") or b.get("bleeding") or b.get("bitten")
+                                         or b.get("scratched") or b.get("cut") or b.get("deep_wound"))
+               for b in (sj.get("self") or {}).get("body", []))
+
+
 def pack_end_kind(me_xy, at_xy):
     """'left' when Tom is past PACK_LEFT_R from where the pack was put, else 'quiet'."""
     if not at_xy:
@@ -841,6 +848,22 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                             pack["spawned"] += n
                             pack.update(t=now_t, n=n, quiet=None, at=(x, y))
                             log(f"PACK #{pack['count']}: {n} at {x},{y},{z} ({args.pack_dist} tiles off)")
+            # WOUND TEST CALM (#75): the stall needs calm after the wound (12 forced
+            # sprints, 0 stalls: a pack came every 1-2 min and flee / loot outscored
+            # heal). Once Tom has an undressed wound, clear the packs and send no more
+            # this life; the next life's clear re-arms them.
+            if args.wound_test and args.pack and server and state == "in_game" and not pack.get("calm"):
+                sj = None
+                try:
+                    with open(os.path.join(LUA_DIR, "state.json"), encoding="utf-8") as f:
+                        sj = json.loads(f.read())
+                except (OSError, ValueError):
+                    pass
+                if sj and not sj["self"].get("dead") and undressed_wound(sj):
+                    cx, cy, cz = int(sj["self"]["x"]), int(sj["self"]["y"]), int(sj["self"]["z"])
+                    server.command(f"removezombies -x {cx} -y {cy} -z {cz} -radius {PACK_CLEAR_R} -reanimated true")
+                    pack.update(calm=True, due=None, t=None, quiet=None)
+                    log(f"WOUND TEST: undressed wound -> zombies within {PACK_CLEAR_R} cleared, no more packs this life")
             # CLEAR ZOMBIES (--clear-zombies R): the server console's
             # removezombies over a (2R+1)^2 square around Tom, read from
             # state.json. Spawned zombies are SAVED in the world, so a server
@@ -894,7 +917,8 @@ def run_one(args, run_id: str, run_dir: str, server=None) -> dict:
                                 pack["killed"] += k
                                 log(f"PACK end #{pack['count']}: death, {k} of {pack['n']} killed")
                             # the clear removed every pack zombie near him (c2: next pack skipped)
-                            pack.update(due=time.time() + PACK_DELAY_S, t=None, quiet=None, spawned=0, killed=0)
+                            pack.update(due=time.time() + PACK_DELAY_S, t=None, quiet=None, spawned=0, killed=0,
+                                        calm=False)
                         log(f"cleared zombies within {r} of {x},{y},{z} (#{clears}); "
                             f"{len(sj['vision']['zombies'])} were in view")
             # TEST SETUP RELAY: a --during script may ask for server-console
@@ -1162,7 +1186,8 @@ def main(argv=None):
                          "heal_self scores 0 for 60 s; both (agent/utility.py HEAL TACTIC)")
     ap.add_argument("--wound-test", action="store_true",
                     help="#75 A/B only: calm and not bleeding, Tom drops every bandage and rag he carries, "
-                         "so a scratch stays open with nothing to dress it (agent/routines.py WOUND TEST)")
+                         "so a scratch stays open with nothing to dress it (agent/routines.py WOUND TEST); "
+                         "with --pack, the first undressed wound clears the packs for the rest of that life")
     ap.add_argument("--window", default="retry", choices=("orig", "retry"),
                     help="#22 A/B: retry -- smash a window that shut again after opening; try the next window "
                          "when one can't be reached (agent/routines.py WINDOW TACTIC)")

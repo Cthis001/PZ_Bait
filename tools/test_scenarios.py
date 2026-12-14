@@ -445,6 +445,11 @@ RS.STATUS, RS.time.sleep = _old_status, _old_sleep
 check("pack end: Tom 44 from where it was put -> left", RS.pack_end_kind((7824, 11326), (7811, 11284)) == "left")
 check("...12 from it -> quiet", RS.pack_end_kind((7819, 11292), (7811, 11284)) == "quiet")
 check("...spawn point unknown -> quiet", RS.pack_end_kind((0, 0), None) == "quiet")
+check("wound test calm (#75): an open scratch, not bandaged -> undressed",
+      RS.undressed_wound({"self": {"body": [{"part": "UpperArm_L", "scratched": True, "open": True, "bandaged": False}]}}))
+check("...bandaged (even dirty) or unhurt -> not",
+      not RS.undressed_wound({"self": {"body": [{"part": "Hand_R", "bitten": False, "bandaged": True, "bandage_dirty": True},
+                                               {"part": "Head", "hp": 95.0, "bandaged": False}]}}))
 
 print()
 print(f"{len(FAILS)} FAILED: {FAILS}" if FAILS else "all passed")
